@@ -90,6 +90,9 @@ final class FakeCore {
           'settings': {...state['settings'] as Map, params['key']: params['value']},
         };
         return state;
+      case 'dock.omarchy_off':
+        state = {...state, 'conflict': false, 'omarchy_dock': {'visibility': 'off', 'position': 'bottom'}};
+        return state;
       case 'packages.managers':
         return {'managers': []};
       default:
@@ -287,5 +290,101 @@ void main() {
     expect(find.byKey(const ValueKey('dock-unavailable')), findsOneWidget);
     expect(find.textContaining('gtk-layer-shell'), findsWidgets);
     expect(find.byKey(const ValueKey('dock_enabled')), findsNothing);
+  });
+
+  testWidgets('no event source (KDE Plasma, COSMIC): a look every 2 s while out, every 4 s while hidden', (tester) async {
+    final core = await pumpDock(tester, FakeCore(dockState()));
+    int looks() => core.calls.where((c) => c.$1 == 'dock.items').length;
+    final start = looks();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(looks(), start + 1);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(looks(), start + 2);
+
+    await tester.pumpWidget(const SizedBox()); // A new dock, not the same one with new settings.
+    final hidden = await pumpDock(tester, FakeCore(dockState(settings: {'dock_autohide': true})));
+    int hiddenLooks() => hidden.calls.where((c) => c.$1 == 'dock.items').length;
+    final before = hiddenLooks();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(hiddenLooks(), before);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(hiddenLooks(), before + 1);
+  });
+
+  Future<void> openDockSettings(WidgetTester tester, FakeCore core) async {
+    tester.view.physicalSize = const Size(900, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: SettingsPage(key: UniqueKey(), core: core.call, settings: const {}, onChanged: (_) {})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-section-dock')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Settings › Dock off Omarchy: why not (GNOME, the rest), every edge where there is no Omarchy bar', (tester) async {
+    await openDockSettings(tester, FakeCore({...dockState(), 'available': false, 'reason': 'no_layer_shell_desktop'}));
+    expect(find.byKey(const ValueKey('dock-unavailable')), findsOneWidget);
+    expect(find.textContaining("use GNOME's own dock"), findsWidgets);
+    expect(find.textContaining('only for Omarchy'), findsNothing);
+    await openDockSettings(tester, FakeCore({...dockState(), 'available': false, 'reason': 'no_window_backend'}));
+    expect(find.textContaining('KDE Plasma or COSMIC'), findsWidgets);
+    await openDockSettings(tester, FakeCore({...dockState(), 'available': false, 'reason': 'x11_session'}));
+    expect(find.textContaining('Wayland session'), findsWidgets);
+
+    // KDE Plasma: no Omarchy bar, so all four edges.
+    await openDockSettings(tester, FakeCore({...dockState(), 'bar': null}));
+    expect(find.byKey(const ValueKey('dock-unavailable')), findsNothing);
+    expect(find.textContaining('Pick one your panel is not on'), findsWidgets);
+    await tester.tap(find.text('Bottom').last);
+    await tester.pumpAndSettle();
+    for (final edge in ['Top', 'Bottom', 'Left', 'Right']) {
+      expect(find.text(edge), findsWidgets);
+    }
+  });
+
+  testWidgets("Settings › Dock: Omarchy's own dock on the same edge, turned off only by the button", (tester) async {
+    final core = FakeCore({
+      ...dockState(),
+      'conflict': true,
+      'omarchy_dock': {'visibility': 'hidden', 'position': 'bottom'},
+    });
+    await openDockSettings(tester, core);
+    expect(find.byKey(const ValueKey('dock-conflict')), findsOneWidget);
+    expect(find.text("Omarchy's own dock is on the same edge (Bottom), so the two get in each other's way."), findsOneWidget);
+    expect(core.routes, isNot(contains('dock.omarchy_off')));
+    await tester.tap(find.byKey(const ValueKey('dock-omarchy-off')));
+    await tester.pumpAndSettle();
+    expect(core.routes.where((r) => r == 'dock.omarchy_off').length, 1);
+    expect(find.byKey(const ValueKey('dock-conflict')), findsNothing);
+  });
+
+  testWidgets("Settings › Dock: switched on next to Omarchy's dock, it says so at once", (tester) async {
+    final core = FakeCore(dockState(settings: {'dock_enabled': false}));
+    final set = core.call;
+    Future<Map<String, dynamic>> withConflict(String method, [Map<String, dynamic> params = const {}]) async {
+      final r = await set(method, params);
+      return method == 'dock.set' && params['value'] == true ? {...r, 'conflict': true} : r;
+    }
+    tester.view.physicalSize = const Size(900, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: SettingsPage(core: withConflict, settings: const {}, onChanged: (_) {})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-section-dock')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('dock-conflict-snack')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('dock_enabled')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('dock-conflict-snack')), findsOneWidget);
+    expect(core.routes, contains('dock.start'));
+    expect(core.routes, isNot(contains('dock.omarchy_off')));
+    await tester.tap(find.text("Turn off Omarchy's dock").last);
+    await tester.pumpAndSettle();
+    expect(core.routes, contains('dock.omarchy_off'));
   });
 }

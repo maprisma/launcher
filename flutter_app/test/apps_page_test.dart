@@ -759,6 +759,31 @@ void main() {
     });
   }
 
+  for (final desktop in ['kde', 'cosmic', 'gnome']) {
+    testWidgets('$desktop: Pin to dock where the core says the dock is possible and on', (tester) async {
+      tester.view.physicalSize = const Size(420, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final possible = desktop != 'gnome';
+      Future<Map<String, dynamic>> fake(String method, [Map<String, dynamic> params = const {}]) async {
+        if (method == 'dock.state') {
+          return {
+            'available': possible,
+            'reason': possible ? null : 'no_layer_shell_desktop',
+            'settings': {'dock_enabled': true, 'dock_pinned': <String>[]},
+          };
+        }
+        return call(method, params);
+      }
+
+      await tester.pumpWidget(MaterialApp(home: AppsPage(core: fake, desktop: desktop)));
+      await settle(tester);
+      await tester.tapAt(tester.getCenter(find.text('Writer')), buttons: kSecondaryButton);
+      await settle(tester);
+      expect(find.text('Pin to dock'), possible ? findsOneWidget : findsNothing);
+    });
+  }
+
   testWidgets('a click that moves a pixel on a folder icon does not move the app to the end of its group', (tester) async {
     tester.view.physicalSize = const Size(1500, 1150);
     tester.view.devicePixelRatio = 1;

@@ -17,7 +17,12 @@ starts the app or says how to install it (no installer capability). The old App 
 | Plugin | `/mnt/Data/Projects/omarchy-maprisma-launcher` | validate ✓, preflight: no hits, toggle test ✓; no preview.png yet |
 | Issue draft | `docs/release-drafts/plugin-issue-body.md` | form text, not posted |
 
-## The dock (optional, Omarchy)
+## The dock (optional; Omarchy, Hyprland, KDE Plasma, COSMIC)
+
+Where it runs: a Wayland desktop with wlr-layer-shell and a window list the app reads — Omarchy and any
+Hyprland (Hyprland's clients and events), KDE Plasma and COSMIC (their toplevels, polled). GNOME (Mutter)
+has no layer shell: Settings › Dock says to use GNOME's own dock. Sway, niri and the rest: no window list,
+so no dock. Off by default everywhere; switched on, it starts with the app.
 
 `maprisma-launcher --dock` needs the GTK3 layer-shell library (`libgtk-layer-shell.so.0`, Arch package
 `gtk-layer-shell`). It is loaded at run time and is not bundled: the AUR package lists it in `optdepends`,

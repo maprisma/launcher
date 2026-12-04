@@ -235,7 +235,6 @@
     "Terminal": "Terminal",
     "That did not work ({0}).": "Das hat nicht geklappt ({0}).",
     "The Launcher hides once it has started an app.": "Der Launcher blendet sich aus, sobald er eine App gestartet hat.",
-    "The dock is only for Omarchy (Hyprland). GNOME and COSMIC have docks of their own.": "Das Dock gibt es nur unter Omarchy (Hyprland). GNOME und COSMIC haben eigene Docks.",
     "The dock needs the gtk-layer-shell package (sudo pacman -S gtk-layer-shell).": "Das Dock braucht das Paket gtk-layer-shell (sudo pacman -S gtk-layer-shell).",
     "The file changed since the review.": "Die Datei hat sich seit der Prüfung geändert.",
     "The helper did not answer.": "Der Helfer hat nicht geantwortet.",
@@ -299,7 +298,15 @@
     "Your question goes to {0}.": "Deine Frage geht an {0}.",
     "Your question goes to {0} and its model server at {1}.": "Deine Frage geht an {0} und seinen Modellserver unter {1}.",
     "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} kann deine Frage an andere Dienste weitergeben (zum Beispiel an ein Cloud-Modell); Maprisma Launcher kann das nicht prüfen.",
-    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} ist nicht verfügbar. Starte ihn oder wähle einen anderen Helfer in Maprisma Settings."
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} ist nicht verfügbar. Starte ihn oder wähle einen anderen Helfer in Maprisma Settings.",
+    "Could not turn off Omarchy's dock": "Omarchys Dock konnte nicht ausgeschaltet werden",
+    "GNOME has no way for other apps to place a dock on the screen edge; use GNOME's own dock.": "Unter GNOME können andere Apps kein Dock an den Bildschirmrand setzen; nutze GNOMEs eigenes Dock.",
+    "Omarchy's own dock is on the same edge ({0}), so the two get in each other's way.": "Omarchys eigenes Dock liegt am selben Rand ({0}), deshalb kommen sich die beiden in die Quere.",
+    "The dock needs a Wayland session: on X11 no app can place a dock on the screen edge.": "Das Dock braucht eine Wayland-Sitzung: Unter X11 kann keine App ein Dock an den Bildschirmrand setzen.",
+    "The dock needs a desktop whose open windows Maprisma Launcher can read: Omarchy, Hyprland, KDE Plasma or COSMIC.": "Das Dock braucht einen Desktop, dessen offene Fenster Maprisma Launcher lesen kann: Omarchy, Hyprland, KDE Plasma oder COSMIC.",
+    "The screen edge the dock sits on. Pick one your panel is not on.": "Der Bildschirmrand, an dem das Dock sitzt. Wähle einen, an dem deine Leiste nicht ist.",
+    "Turn it off, or move this dock to another edge (Position).": "Schalte es aus oder setze dieses Dock an einen anderen Rand (Position).",
+    "Turn off Omarchy's dock": "Omarchys Dock ausschalten"
   },
   "es": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -537,7 +544,6 @@
     "Terminal": "Terminal",
     "That did not work ({0}).": "Eso no funcionó ({0}).",
     "The Launcher hides once it has started an app.": "El Launcher se oculta en cuanto ha iniciado una aplicación.",
-    "The dock is only for Omarchy (Hyprland). GNOME and COSMIC have docks of their own.": "El dock es solo para Omarchy (Hyprland). GNOME y COSMIC tienen sus propios docks.",
     "The dock needs the gtk-layer-shell package (sudo pacman -S gtk-layer-shell).": "El dock necesita el paquete gtk-layer-shell (sudo pacman -S gtk-layer-shell).",
     "The file changed since the review.": "El archivo ha cambiado desde la revisión.",
     "The helper did not answer.": "El asistente no respondió.",
@@ -601,7 +607,15 @@
     "Your question goes to {0}.": "Tu pregunta va a {0}.",
     "Your question goes to {0} and its model server at {1}.": "Tu pregunta va a {0} y a su servidor de modelos en {1}.",
     "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} puede pasar tu pregunta a otros servicios (por ejemplo, un modelo en la nube); Maprisma Launcher no puede comprobarlo.",
-    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} no está disponible. Inícialo o elige otro asistente en Maprisma Settings."
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} no está disponible. Inícialo o elige otro asistente en Maprisma Settings.",
+    "Could not turn off Omarchy's dock": "No se pudo desactivar el dock de Omarchy",
+    "GNOME has no way for other apps to place a dock on the screen edge; use GNOME's own dock.": "GNOME no permite que otras apps coloquen un dock en el borde de la pantalla; usa el dock propio de GNOME.",
+    "Omarchy's own dock is on the same edge ({0}), so the two get in each other's way.": "El dock propio de Omarchy está en el mismo borde ({0}), así que los dos se estorban.",
+    "The dock needs a Wayland session: on X11 no app can place a dock on the screen edge.": "El dock necesita una sesión Wayland: en X11 ninguna app puede colocar un dock en el borde de la pantalla.",
+    "The dock needs a desktop whose open windows Maprisma Launcher can read: Omarchy, Hyprland, KDE Plasma or COSMIC.": "El dock necesita un escritorio cuyas ventanas abiertas pueda leer Maprisma Launcher: Omarchy, Hyprland, KDE Plasma o COSMIC.",
+    "The screen edge the dock sits on. Pick one your panel is not on.": "El borde de la pantalla donde está el dock. Elige uno en el que no esté tu panel.",
+    "Turn it off, or move this dock to another edge (Position).": "Desactívalo, o mueve este dock a otro borde (Posición).",
+    "Turn off Omarchy's dock": "Desactivar el dock de Omarchy"
   },
   "fr": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -839,7 +853,6 @@
     "Terminal": "Terminal",
     "That did not work ({0}).": "Cela n’a pas fonctionné ({0}).",
     "The Launcher hides once it has started an app.": "Le Launcher se masque dès qu’il a lancé une application.",
-    "The dock is only for Omarchy (Hyprland). GNOME and COSMIC have docks of their own.": "Le dock est réservé à Omarchy (Hyprland). GNOME et COSMIC ont leurs propres docks.",
     "The dock needs the gtk-layer-shell package (sudo pacman -S gtk-layer-shell).": "Le dock a besoin du paquet gtk-layer-shell (sudo pacman -S gtk-layer-shell).",
     "The file changed since the review.": "Le fichier a changé depuis la vérification.",
     "The helper did not answer.": "L’assistant n’a pas répondu.",
@@ -903,7 +916,15 @@
     "Your question goes to {0}.": "Votre question va à {0}.",
     "Your question goes to {0} and its model server at {1}.": "Votre question va à {0} et à son serveur de modèles à l’adresse {1}.",
     "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} peut transmettre votre question à d’autres services (par exemple un modèle cloud) ; Maprisma Launcher ne peut pas le vérifier.",
-    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} n’est pas disponible. Lancez-le ou choisissez un autre assistant dans Maprisma Settings."
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} n’est pas disponible. Lancez-le ou choisissez un autre assistant dans Maprisma Settings.",
+    "Could not turn off Omarchy's dock": "Impossible de désactiver le dock d'Omarchy",
+    "GNOME has no way for other apps to place a dock on the screen edge; use GNOME's own dock.": "GNOME ne permet pas aux autres apps de placer un dock au bord de l'écran ; utilisez le dock de GNOME.",
+    "Omarchy's own dock is on the same edge ({0}), so the two get in each other's way.": "Le dock d'Omarchy est sur le même bord ({0}), les deux se gênent donc.",
+    "The dock needs a Wayland session: on X11 no app can place a dock on the screen edge.": "Le dock a besoin d'une session Wayland : sous X11, aucune app ne peut placer un dock au bord de l'écran.",
+    "The dock needs a desktop whose open windows Maprisma Launcher can read: Omarchy, Hyprland, KDE Plasma or COSMIC.": "Le dock a besoin d'un bureau dont Maprisma Launcher peut lire les fenêtres ouvertes : Omarchy, Hyprland, KDE Plasma ou COSMIC.",
+    "The screen edge the dock sits on. Pick one your panel is not on.": "Le bord de l'écran où se trouve le dock. Choisissez-en un où n'est pas votre panneau.",
+    "Turn it off, or move this dock to another edge (Position).": "Désactivez-le, ou placez ce dock sur un autre bord (Position).",
+    "Turn off Omarchy's dock": "Désactiver le dock d'Omarchy"
   },
   "it": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -1141,7 +1162,6 @@
     "Terminal": "Terminale",
     "That did not work ({0}).": "Non ha funzionato ({0}).",
     "The Launcher hides once it has started an app.": "Il Launcher si nasconde appena ha avviato un’app.",
-    "The dock is only for Omarchy (Hyprland). GNOME and COSMIC have docks of their own.": "Il dock è solo per Omarchy (Hyprland). GNOME e COSMIC hanno dock propri.",
     "The dock needs the gtk-layer-shell package (sudo pacman -S gtk-layer-shell).": "Il dock richiede il pacchetto gtk-layer-shell (sudo pacman -S gtk-layer-shell).",
     "The file changed since the review.": "Il file è cambiato dopo la verifica.",
     "The helper did not answer.": "L’assistente non ha risposto.",
@@ -1205,7 +1225,15 @@
     "Your question goes to {0}.": "La tua domanda va a {0}.",
     "Your question goes to {0} and its model server at {1}.": "La tua domanda va a {0} e al suo server di modelli su {1}.",
     "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} può passare la tua domanda ad altri servizi (per esempio un modello cloud); Maprisma Launcher non può verificarlo.",
-    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} non è disponibile. Avvialo o scegli un altro assistente in Maprisma Settings."
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} non è disponibile. Avvialo o scegli un altro assistente in Maprisma Settings.",
+    "Could not turn off Omarchy's dock": "Impossibile disattivare il dock di Omarchy",
+    "GNOME has no way for other apps to place a dock on the screen edge; use GNOME's own dock.": "GNOME non permette ad altre app di mettere un dock sul bordo dello schermo; usa il dock di GNOME.",
+    "Omarchy's own dock is on the same edge ({0}), so the two get in each other's way.": "Il dock di Omarchy è sullo stesso bordo ({0}), quindi i due si intralciano.",
+    "The dock needs a Wayland session: on X11 no app can place a dock on the screen edge.": "Il dock richiede una sessione Wayland: su X11 nessuna app può mettere un dock sul bordo dello schermo.",
+    "The dock needs a desktop whose open windows Maprisma Launcher can read: Omarchy, Hyprland, KDE Plasma or COSMIC.": "Il dock richiede un desktop di cui Maprisma Launcher possa leggere le finestre aperte: Omarchy, Hyprland, KDE Plasma o COSMIC.",
+    "The screen edge the dock sits on. Pick one your panel is not on.": "Il bordo dello schermo su cui sta il dock. Scegline uno senza il tuo pannello.",
+    "Turn it off, or move this dock to another edge (Position).": "Disattivalo, oppure sposta questo dock su un altro bordo (Posizione).",
+    "Turn off Omarchy's dock": "Disattiva il dock di Omarchy"
   },
   "nl": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -1443,7 +1471,6 @@
     "Terminal": "Terminal",
     "That did not work ({0}).": "Dat werkte niet ({0}).",
     "The Launcher hides once it has started an app.": "De Launcher verbergt zich zodra hij een app heeft gestart.",
-    "The dock is only for Omarchy (Hyprland). GNOME and COSMIC have docks of their own.": "Het dock is alleen voor Omarchy (Hyprland). GNOME en COSMIC hebben hun eigen docks.",
     "The dock needs the gtk-layer-shell package (sudo pacman -S gtk-layer-shell).": "Het dock heeft het pakket gtk-layer-shell nodig (sudo pacman -S gtk-layer-shell).",
     "The file changed since the review.": "Het bestand is gewijzigd sinds de controle.",
     "The helper did not answer.": "De helper heeft niet geantwoord.",
@@ -1507,7 +1534,15 @@
     "Your question goes to {0}.": "Je vraag gaat naar {0}.",
     "Your question goes to {0} and its model server at {1}.": "Je vraag gaat naar {0} en zijn modelserver op {1}.",
     "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} kan je vraag doorgeven aan andere diensten (bijvoorbeeld een cloudmodel); Maprisma Launcher kan dat niet controleren.",
-    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} is niet beschikbaar. Start deze of kies een andere helper in Maprisma Settings."
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} is niet beschikbaar. Start deze of kies een andere helper in Maprisma Settings.",
+    "Could not turn off Omarchy's dock": "Kon het dock van Omarchy niet uitzetten",
+    "GNOME has no way for other apps to place a dock on the screen edge; use GNOME's own dock.": "GNOME laat andere apps geen dock aan de schermrand plaatsen; gebruik het eigen dock van GNOME.",
+    "Omarchy's own dock is on the same edge ({0}), so the two get in each other's way.": "Het eigen dock van Omarchy staat aan dezelfde rand ({0}), dus de twee zitten elkaar in de weg.",
+    "The dock needs a Wayland session: on X11 no app can place a dock on the screen edge.": "Het dock heeft een Wayland-sessie nodig: onder X11 kan geen app een dock aan de schermrand plaatsen.",
+    "The dock needs a desktop whose open windows Maprisma Launcher can read: Omarchy, Hyprland, KDE Plasma or COSMIC.": "Het dock heeft een desktop nodig waarvan Maprisma Launcher de open vensters kan lezen: Omarchy, Hyprland, KDE Plasma of COSMIC.",
+    "The screen edge the dock sits on. Pick one your panel is not on.": "De schermrand waar het dock staat. Kies er een waar je paneel niet staat.",
+    "Turn it off, or move this dock to another edge (Position).": "Zet het uit, of verplaats dit dock naar een andere rand (Positie).",
+    "Turn off Omarchy's dock": "Dock van Omarchy uitzetten"
   },
   "pl": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -1750,7 +1785,6 @@
     "Terminal": "Terminal",
     "That did not work ({0}).": "To nie zadziałało ({0}).",
     "The Launcher hides once it has started an app.": "Launcher ukrywa się, gdy tylko uruchomi aplikację.",
-    "The dock is only for Omarchy (Hyprland). GNOME and COSMIC have docks of their own.": "Dock jest tylko dla Omarchy (Hyprland). GNOME i COSMIC mają własne docki.",
     "The dock needs the gtk-layer-shell package (sudo pacman -S gtk-layer-shell).": "Dock wymaga pakietu gtk-layer-shell (sudo pacman -S gtk-layer-shell).",
     "The file changed since the review.": "Plik zmienił się od czasu sprawdzenia.",
     "The helper did not answer.": "Pomocnik nie odpowiedział.",
@@ -1814,7 +1848,15 @@
     "Your question goes to {0}.": "Twoje pytanie trafia do {0}.",
     "Your question goes to {0} and its model server at {1}.": "Twoje pytanie trafia do {0} i jego serwera modeli pod adresem {1}.",
     "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} może przekazać Twoje pytanie innym usługom (na przykład modelowi w chmurze); Maprisma Launcher nie może tego sprawdzić.",
-    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} jest niedostępny. Uruchom go lub wybierz innego pomocnika w Maprisma Settings."
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} jest niedostępny. Uruchom go lub wybierz innego pomocnika w Maprisma Settings.",
+    "Could not turn off Omarchy's dock": "Nie udało się wyłączyć doku Omarchy",
+    "GNOME has no way for other apps to place a dock on the screen edge; use GNOME's own dock.": "GNOME nie pozwala innym aplikacjom umieścić doku przy krawędzi ekranu; użyj własnego doku GNOME.",
+    "Omarchy's own dock is on the same edge ({0}), so the two get in each other's way.": "Własny dok Omarchy jest przy tej samej krawędzi ({0}), więc oba sobie przeszkadzają.",
+    "The dock needs a Wayland session: on X11 no app can place a dock on the screen edge.": "Dok wymaga sesji Wayland: w X11 żadna aplikacja nie może umieścić doku przy krawędzi ekranu.",
+    "The dock needs a desktop whose open windows Maprisma Launcher can read: Omarchy, Hyprland, KDE Plasma or COSMIC.": "Dok wymaga pulpitu, którego otwarte okna Maprisma Launcher potrafi odczytać: Omarchy, Hyprland, KDE Plasma lub COSMIC.",
+    "The screen edge the dock sits on. Pick one your panel is not on.": "Krawędź ekranu, przy której stoi dok. Wybierz taką, przy której nie ma twojego panelu.",
+    "Turn it off, or move this dock to another edge (Position).": "Wyłącz go albo przenieś ten dok do innej krawędzi (Pozycja).",
+    "Turn off Omarchy's dock": "Wyłącz dok Omarchy"
   },
   "pt": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -2052,7 +2094,6 @@
     "Terminal": "Terminal",
     "That did not work ({0}).": "Isso não funcionou ({0}).",
     "The Launcher hides once it has started an app.": "O Launcher oculta-se assim que iniciou uma aplicação.",
-    "The dock is only for Omarchy (Hyprland). GNOME and COSMIC have docks of their own.": "A dock é só para o Omarchy (Hyprland). O GNOME e o COSMIC têm docks próprias.",
     "The dock needs the gtk-layer-shell package (sudo pacman -S gtk-layer-shell).": "A dock precisa do pacote gtk-layer-shell (sudo pacman -S gtk-layer-shell).",
     "The file changed since the review.": "O arquivo mudou desde a revisão.",
     "The helper did not answer.": "O assistente não respondeu.",
@@ -2116,6 +2157,14 @@
     "Your question goes to {0}.": "A sua pergunta vai para {0}.",
     "Your question goes to {0} and its model server at {1}.": "A sua pergunta vai para {0} e o seu servidor de modelos em {1}.",
     "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} pode passar a sua pergunta a outros serviços (por exemplo, um modelo na nuvem); o Maprisma Launcher não o pode verificar.",
-    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} não está disponível. Inicie-o ou escolha outro assistente em Maprisma Settings."
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} não está disponível. Inicie-o ou escolha outro assistente em Maprisma Settings.",
+    "Could not turn off Omarchy's dock": "Não foi possível desativar a dock do Omarchy",
+    "GNOME has no way for other apps to place a dock on the screen edge; use GNOME's own dock.": "O GNOME não permite que outras apps coloquem uma dock na borda do ecrã; use a dock do próprio GNOME.",
+    "Omarchy's own dock is on the same edge ({0}), so the two get in each other's way.": "A dock do próprio Omarchy está na mesma borda ({0}), por isso as duas atrapalham-se.",
+    "The dock needs a Wayland session: on X11 no app can place a dock on the screen edge.": "A dock precisa de uma sessão Wayland: no X11 nenhuma app pode colocar uma dock na borda do ecrã.",
+    "The dock needs a desktop whose open windows Maprisma Launcher can read: Omarchy, Hyprland, KDE Plasma or COSMIC.": "A dock precisa de um ambiente de trabalho cujas janelas abertas o Maprisma Launcher consiga ler: Omarchy, Hyprland, KDE Plasma ou COSMIC.",
+    "The screen edge the dock sits on. Pick one your panel is not on.": "A borda do ecrã onde fica a dock. Escolha uma em que o seu painel não esteja.",
+    "Turn it off, or move this dock to another edge (Position).": "Desative-a, ou mova esta dock para outra borda (Posição).",
+    "Turn off Omarchy's dock": "Desativar a dock do Omarchy"
   }
 }

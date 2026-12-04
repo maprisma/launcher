@@ -76,9 +76,10 @@ Future<void> main(List<String> args) async {
   final look = await backend.call('desktop.look').catchError((_) => <String, dynamic>{});
   final settings = await backend.call('settings.get').catchError((_) => <String, dynamic>{});
   await I18n.use(settings['language'] as String? ?? 'auto');
-  // Omarchy: the dock comes up with the app when it is switched on (a running
-  // one only re-reads its settings); the bar widget starts it with the shell.
-  if (look['desktop'] == 'omarchy') backend.call('dock.start').ignore();
+  // The dock comes up with the app wherever it is possible and switched on
+  // (the core decides; a running one only re-reads its settings). On Omarchy
+  // the bar widget also starts it with the shell.
+  backend.call('dock.start').ignore();
   // Rule 5a: the window opens at the size the user left it (popup mode places its own).
   if (!isPopup(settings, look)) {
     final size = parseWindowSize(settings['window_size']);

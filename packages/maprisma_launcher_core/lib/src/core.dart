@@ -60,9 +60,13 @@ final class CoreService {
     String? configDir,
     String? executable,
     GithubReleases? githubReleases,
+    ToplevelWindows? toplevels,
+    bool Function()? layerShellCheck,
   }) : session = session ?? Session(environment: environment ?? const {}),
        githubReleases = githubReleases ?? GithubReleases(),
-       executable = executable ?? Platform.resolvedExecutable {
+       executable = executable ?? Platform.resolvedExecutable,
+       _toplevelsGiven = toplevels,
+       _layerShell = layerShellCheck ?? layerShellInstalled {
     desktop = detectDesktop(this.session);
     store = ConfigStore(this.session, dir: configDir);
     settings = Settings(store);
@@ -103,11 +107,16 @@ final class CoreService {
   late final _cosmic = CosmicWindows(session, executable);
 
   /// The windows of COSMIC or KDE Plasma (null elsewhere: Omarchy has Hyprland's).
+  /// Tests give a fake one for those desktops.
+  final ToplevelWindows? _toplevelsGiven;
   late final ToplevelWindows? _toplevels = switch (desktop) {
-    CosmicDesktop() => _cosmic,
-    KdeDesktop() => KdeWindows(session),
+    CosmicDesktop() => _toplevelsGiven ?? _cosmic,
+    KdeDesktop() => _toplevelsGiven ?? KdeWindows(session),
     _ => null,
   };
+
+  /// gtk-layer-shell is installed (tests decide).
+  final bool Function() _layerShell;
   Map<String, String>? _runStates;
   late final _hyprland = Hyprland(session);
   late final _plugins = ShellPlugins(session);
@@ -142,6 +151,9 @@ final class CoreService {
 
   /// The dock's settings and pinned apps (settings.json, keys dock_*).
   late final dock = DockStore(store);
+
+  /// The order COSMIC's or KDE's windows were active in (the dock's clicks).
+  final _dockFocus = ToplevelFocusOrder();
 
   /// The last full list (apps.list's entries): what the dock shows.
   List<Map<String, dynamic>> _listed = const [];
@@ -803,7 +815,7 @@ final class CoreService {
       shortcuts.saveDefaultMods(mods.isEmpty ? defaultMods : mods);
       return {'default_mods': shortcuts.defaultMods()};
     },
-    // The dock (Omarchy only): settings, pinned apps, what it shows.
+    // The dock (Omarchy, Hyprland, KDE Plasma, COSMIC): settings, pinned apps, what it shows.
     'dock.state': (_) => _dockState(),
     'dock.set': (params) async {
       try {
@@ -846,9 +858,8 @@ final class CoreService {
             a as Map<String, dynamic>,
         ];
       }
-      final clients = dockClients(await _hyprland.clients());
-      _clients = clients;
-      final items = dockItems(_listed, dock.pinned(), clients);
+      final clients = await _dockClients();
+      final items = dockItems(_listed, dock.pinned(), clients, windowsOf: _dockMatch);
       final active = clients
           .where((c) => c['focusHistoryID'] == 0)
           .firstOrNull?['address'];
@@ -867,55 +878,74 @@ final class CoreService {
               'pinned': pinned,
               'windows': [
                 for (final w in windows)
-                  if (Hyprland.validAddress(w['address'])) w['address'],
+                  if (_dockValid(w['address'])) w['address'],
               ],
               'new_window_action': hasNewWindowAction(app),
             },
         ],
-        'active': Hyprland.validAddress(active) ? active : null,
+        'active': _dockValid(active) ? active : null,
       };
     },
     // A click: not running, start it; running, its last window; already
-    // focused, the next one. Only windows Hyprland lists right now.
+    // focused, the next one. Only windows the compositor lists right now.
     'dock.activate': (params) async {
       final app = _app(params);
-      final clients = dockClients(await _hyprland.clients());
-      _clients = clients;
       final windows = [
-        for (final w in dockWindowsOf(app, clients))
-          if (Hyprland.validAddress(w['address'])) w,
+        for (final w in _dockMatch(app, await _dockClients()))
+          if (_dockValid(w['address'])) w,
       ];
       if (windows.isEmpty) return _launch(params, null);
       final active = windows.indexWhere((w) => w['focusHistoryID'] == 0);
       final target =
           windows[active >= 0 ? (active + 1) % windows.length : 0]['address']
               as String;
-      if (!await _hyprland.focus(target)) throw ServiceError('focus_failed');
+      final focused = switch (_toplevels) {
+        final toplevels? => await toplevels.focus(target),
+        null => await _hyprland.focus(target),
+      };
+      if (!focused) throw ServiceError('focus_failed');
       return {'focused': target};
     },
     'dock.close': (params) async {
       final app = _app(params);
-      final clients = dockClients(await _hyprland.clients());
-      _clients = clients;
       var closed = 0;
-      for (final w in dockWindowsOf(app, clients)) {
-        if (Hyprland.validAddress(w['address']) &&
-            await _hyprland.closeWindow(w['address'] as String)) {
-          closed++;
-        }
+      for (final w in _dockMatch(app, await _dockClients())) {
+        final address = w['address'];
+        if (!_dockValid(address)) continue;
+        final done = switch (_toplevels) {
+          final toplevels? => await toplevels.closeWindow(address as String),
+          null => await _hyprland.closeWindow(address as String),
+        };
+        if (done) closed++;
       }
       return {'closed': closed};
     },
     // The dock process (`maprisma-launcher --dock`): a running one re-reads its settings.
     'dock.start': (_) async {
-      final state = await _dockState();
-      if (state['available'] != true ||
-          (state['settings'] as Map)['dock_enabled'] != true) {
-        return {'started': false, 'reason': state['reason'] ?? 'off'};
+      final (:available, :reason, windows: _) = _dockAvailability();
+      if (!available || dock.read()['dock_enabled'] != true) {
+        return {'started': false, 'reason': reason ?? 'off'};
       }
       return {
         'started': await startDetached([executable, '--dock'], session),
       };
+    },
+    // Omarchy's own dock on the same edge: turned off only on the user's
+    // click in Settings › Dock (never by the app itself, never over MCP).
+    'dock.omarchy_off': (_) async {
+      final program = session.which('omarchy-dock');
+      if (desktop is! OmarchyDesktop || program == null) {
+        throw ServiceError('not_available');
+      }
+      final out = await readBoundedText(
+        [program, 'visibility', 'off'],
+        maxBytes: 16 * 1024,
+        timeout: const Duration(seconds: 10),
+        environment: session.environment,
+        includeParentEnvironment: false,
+      );
+      if (out == null) throw ServiceError('failed');
+      return _dockState();
     },
     'dock.open_manager': (_) async {
       if (!await startDetached([executable, '--toggle'], session)) {
@@ -1148,38 +1178,80 @@ final class CoreService {
       }
     }));
 
+  /// Whether the dock can run here (dock.dart's dockAvailability).
+  ({bool available, String? reason, String? windows}) _dockAvailability() {
+    final env = session.environment;
+    return dockAvailability(
+      desktop.name,
+      hyprland: _hyprland.available,
+      wayland: (env['WAYLAND_DISPLAY'] ?? '').isNotEmpty ||
+          env['XDG_SESSION_TYPE'] == 'wayland',
+      library: _layerShell(),
+    );
+  }
+
+  /// The dock's windows: COSMIC's or KDE's toplevels in Hyprland's shape
+  /// (ToplevelFocusOrder), else Hyprland's clients. Empty when there is no list now.
+  Future<List<Map>> _dockClients() async {
+    if (_toplevels case final windows?) {
+      final list = await windows.clients();
+      if (list == null) return const [];
+      return _clients = _dockFocus.clients(list);
+    }
+    return _clients = dockClients(await _hyprland.clients());
+  }
+
+  List<Map> _dockMatch(Map app, List<Map> clients) => _toplevels != null
+      ? dockToplevelWindowsOf(app, clients)
+      : dockWindowsOf(app, clients);
+
+  bool _dockValid(Object? address) => _toplevels != null
+      ? ToplevelWindows.validId(address)
+      : Hyprland.validAddress(address);
+
   /// The dock's settings, the edge it really uses (never the bar's), its
-  /// sizes, the theme, and whether it can run here.
+  /// sizes, the theme, and whether it can run here. Omarchy only: its bar's
+  /// edge (shell.json) and its own dock on the same edge (`conflict`).
   Future<Map<String, dynamic>> _dockState() async {
     final values = dock.read();
-    final bar = barPosition(session);
+    final omarchy = desktop is OmarchyDesktop;
+    final bar = omarchy ? barPosition(session) : null;
+    final edge = dockEdge(values, bar);
     final (band, item, room) = dockSizes(values);
-    final omarchy = desktop is OmarchyDesktop && _hyprland.available;
-    final library = layerShellInstalled();
-    final look = await desktop.look();
+    final (:available, :reason, :windows) = _dockAvailability();
+    // The theme only where the dock can run (GNOME's look asks gsettings).
+    final look = available ? await desktop.look() : const <String, dynamic>{};
+    final theirs = omarchy ? omarchyDock(session) : null;
     return {
       'settings': values,
       'bar': bar,
-      'edge': dockEdge(values, bar),
+      'edge': edge,
       'sizes': {
         'band': band,
         'item': item,
         'room': room,
         'grow': dockGrow(values),
       },
-      'available': omarchy && library,
-      'reason': !omarchy ? 'not_omarchy' : (!library ? 'no_layer_shell' : null),
+      'available': available,
+      'reason': reason,
+      'windows': windows,
+      'omarchy_dock': ?theirs,
+      'conflict': dockConflict(
+        ourEnabled: values['dock_enabled'] == true,
+        ourEdge: edge,
+        omarchyDock: theirs,
+      ),
       'look': look,
       'indicator_color': dockIndicatorColor(
         values,
         look['colors'] as Map? ?? const {},
       ),
       'corners': settings.read()['corners'],
-      // The dock follows these files (the app's settings and icons, the bar's edge).
+      // The dock follows these files (the app's settings and icons, Omarchy's bar edge).
       'watch': [
         store.path('settings.json'),
         store.path('icons.json'),
-        p.join(session.home, '.config/omarchy/shell.json'),
+        if (omarchy) omarchyShellJson(session),
       ],
     };
   }

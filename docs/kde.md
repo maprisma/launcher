@@ -21,4 +21,10 @@ Added 2026-11-08 (Plasma 6.8, Wayland), the same way as Maprisma Theme's KDE sup
 - **Installer**: the app entry's `Exec` carries the quoted full path (Plasma's PATH has no
   ~/.local/bin), and a hidden `com.maprisma.Launcher.Toggle.desktop` shows/hides the window for panel
   icons.
-- Not on KDE: the dock and popup placement (Omarchy/Hyprland only), as on COSMIC.
+- **Dock** (0.5.6): KWin implements wlr-layer-shell, so the dock runs on Plasma Wayland as on COSMIC: its
+  items, active window, clicks (start, last window, next window) and Close go through the same
+  `ToplevelWindows` (`dockToplevelWindowsOf`, `ToplevelFocusOrder` remembers the order windows were
+  active in). No event socket: the dock looks every 2 s while it is out, every 4 s while hidden. There is
+  no Omarchy bar: the edge is the Position setting as it is (pick one the panel is not on). No bounce
+  (no urgent signal from KWin). X11 Plasma: `x11_session`, no dock.
+- Not on KDE: popup placement (Omarchy/Hyprland only), as on COSMIC.

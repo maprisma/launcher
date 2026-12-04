@@ -210,6 +210,16 @@ No add-on runs code.
   compositor drag and drop in the Flutter app; "Pin to dock" in its menu instead), no "popup-open" message
   (the app is a normal floating window, the pointer reaches the edge), no hang watchdog, names and menus
   drawn by Flutter inside the surface (it grows while a menu is open).
+- **2026-12-04 — the dock on more desktops (0.5.6, branch feature/dock-all-desktops):** `dockAvailability`:
+  Omarchy and any Hyprland (Hyprland's clients), KDE Plasma and COSMIC on Wayland (the app list's
+  `ToplevelWindows`, matched with `cosmicWindowMatches`; `ToplevelFocusOrder` gives them Hyprland's
+  focus order); GNOME `no_layer_shell_desktop`, X11 `x11_session`, Sway & co. `no_window_backend`. The
+  runner was already compositor-neutral (gtk_layer_is_supported). Off Omarchy no bar edge (the setting
+  as it is), no Hyprland socket (a 2 s poll while out, 4 s hidden). The app starts the dock wherever it is
+  on and possible; "Pin to dock" wherever the core says so. Omarchy's own dock (omarchy-dock) on the same
+  edge: `conflict` in dock.state, a notice and "Turn off Omarchy's dock" in Settings (`dock.omarchy_off`,
+  only on that click). Tests: `dock_desktops_test.dart` (fake ToplevelWindows), Flutter dock/settings/menu.
+  KDE and COSMIC not tried live yet (Uwe, CachyOS).
 - **2026-11-03 — fourth wide layout "Cube" (`cube`):** one face per group (the folder layout's groups) on a
   regular prism, faces 360°/N apart (60° at most). The front face is flat, the others turned away and pushed back
   so their edges meet it: nothing comes nearer than the front, so perspective never blows up. (The proposed

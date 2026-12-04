@@ -1,6 +1,9 @@
 /// The dock (reference/omarchy-plugin/dock_core.py): settings, pinned apps
-/// and what the dock shows. Omarchy (Hyprland) only, as in the reference;
-/// the dock itself is `maprisma-launcher --dock` (flutter_app/lib/dock).
+/// and what the dock shows. It runs where a layer shell places it and the
+/// app can read the open windows (dockAvailability): Omarchy and any other
+/// Hyprland (Hyprland's clients), KDE Plasma and COSMIC on Wayland (their
+/// toplevels, the app list's ToplevelWindows). GNOME has no layer shell.
+/// The dock itself is `maprisma-launcher --dock` (flutter_app/lib/dock).
 ///
 /// Settings live in settings.json (keys "dock_*"), so the dock process sees
 /// a change made in the app's Settings at once.
@@ -15,6 +18,7 @@ import 'package:collection/collection.dart';
 import 'package:path/path.dart' as p;
 
 import 'config.dart';
+import 'cosmic_windows.dart';
 import 'desktop_entries.dart';
 import 'hyprland.dart';
 import 'posix.dart';
@@ -109,8 +113,9 @@ Map<String, dynamic> dockSettings(Map raw) {
   return result;
 }
 
-/// dock_core.edge: the edge the dock really uses, never the bar's (the opposite then).
-String dockEdge(Map dock, String bar) {
+/// dock_core.edge: the edge the dock really uses, never the bar's (the
+/// opposite then). No [bar] (off Omarchy): the setting as it is.
+String dockEdge(Map dock, String? bar) {
   final position = dock['dock_position'] as String;
   return position == bar ? _opposite[position]! : position;
 }
@@ -306,12 +311,61 @@ List<Map> dockWindowsOf(Map app, List<Map> clients) {
   return found;
 }
 
+/// An app's windows from COSMIC's or KDE's toplevels (ToplevelFocusOrder's
+/// shape), matched as the app list matches them (cosmicWindowMatches), most
+/// recently active first.
+List<Map> dockToplevelWindowsOf(Map app, List<Map> clients) {
+  final found = [
+    for (final c in clients)
+      if (ToplevelWindows.validId(c['address']) && cosmicWindowMatches(c, app)) c,
+  ];
+  mergeSort(found, compare: (a, b) => _focusOrder(a).compareTo(_focusOrder(b)));
+  return found;
+}
+
+/// COSMIC's and KDE's window lists only say which window is active now; the
+/// dock remembers the order they were active in, so a click goes to an app's
+/// last window as on Hyprland. [clients] gives the toplevels in Hyprland's
+/// shape: `address` (the toplevel's id) and `focusHistoryID` (0 only for the
+/// active window, then the order they were active in, never-seen ones last).
+final class ToplevelFocusOrder {
+  final _recent = <String>[];
+  static const _never = 1 << 20;
+
+  List<Map> clients(List<Map> windows) {
+    final valid = [for (final w in windows) if (ToplevelWindows.validId(w['id'])) w];
+    final ids = {for (final w in valid) w['id'] as String};
+    _recent.removeWhere((id) => !ids.contains(id)); // Closed windows are forgotten.
+    final active = valid.firstWhereOrNull((w) => w['active'] == true)?['id'] as String?;
+    if (active != null) {
+      _recent
+        ..remove(active)
+        ..insert(0, active);
+    }
+    return [
+      for (final w in valid)
+        {
+          ...w,
+          'address': w['id'],
+          'focusHistoryID': w['id'] == active
+              ? 0
+              : switch (_recent.indexOf(w['id'] as String)) {
+                  -1 => _never,
+                  final i => i + 1,
+                },
+        },
+    ];
+  }
+}
+
 /// Python's str.casefold() closely enough for app names.
 String _fold(String s) => s.toLowerCase().replaceAll('ß', 'ss');
 
 /// dock_core.items: [(app, windows, pinned)]: the pinned apps in their
-/// order, then the other apps that have windows open, by name.
-List<(Map, List<Map>, bool)> dockItems(List<Map> apps, List<String> pinned, List<Map> clients) {
+/// order, then the other apps that have windows open, by name. [windowsOf]:
+/// Hyprland's matching, or dockToplevelWindowsOf on KDE Plasma and COSMIC.
+List<(Map, List<Map>, bool)> dockItems(List<Map> apps, List<String> pinned, List<Map> clients,
+    {List<Map> Function(Map app, List<Map> clients) windowsOf = dockWindowsOf}) {
   final byId = <Object?, Map>{
     for (final a in apps)
       if (_truthy(a['desktop_id'])) a['desktop_id']: a,
@@ -319,13 +373,13 @@ List<(Map, List<Map>, bool)> dockItems(List<Map> apps, List<String> pinned, List
   final result = <(Map, List<Map>, bool)>[];
   for (final id in pinned) {
     final app = byId[id];
-    if (app != null) result.add((app, dockWindowsOf(app, clients), true));
+    if (app != null) result.add((app, windowsOf(app, clients), true));
   }
   final pinnedSet = pinned.toSet();
   final running = <(Map, List<Map>)>[];
   for (final app in apps) {
     if (pinnedSet.contains(app['desktop_id']) || app.containsKey('tray_id')) continue;
-    final found = dockWindowsOf(app, clients);
+    final found = windowsOf(app, clients);
     if (found.isNotEmpty) running.add((app, found));
   }
   // Most recently used first would reshuffle on every focus change: a stable order by name.
@@ -455,19 +509,102 @@ final class DockStore {
 /// dock_core.bar_position: the edge Omarchy's bar is on (shell.json
 /// "bar.position"), "top" by default.
 String barPosition(Session session, {String? path}) {
-  final file = path ?? p.join(session.home, '.config/omarchy/shell.json');
-  final bytes = Posix.instance.readRegular(file, 1024 * 1024);
-  Object? position;
-  if (bytes != null) {
-    try {
-      final data = jsonDecode(utf8.decode(bytes).isEmpty ? '{}' : utf8.decode(bytes));
-      final bar = data is Map ? data['bar'] : null;
-      position = bar is Map ? bar['position'] : null;
-    } on FormatException {
-      position = null;
-    }
-  }
+  final data = _readShellJson(path ?? omarchyShellJson(session));
+  final bar = data is Map ? data['bar'] : null;
+  final position = bar is Map ? bar['position'] : null;
   return dockPositions.contains(position) ? position as String : 'top';
+}
+
+/// Omarchy's shell settings (~/.config/omarchy/shell.json).
+String omarchyShellJson(Session session) => p.join(session.home, '.config/omarchy/shell.json');
+
+/// A shell.json, bounded; null when missing, empty, too big or not JSON.
+Object? _readShellJson(String file) {
+  final bytes = Posix.instance.readRegular(file, 1024 * 1024);
+  if (bytes == null || bytes.isEmpty) return null;
+  try {
+    return jsonDecode(utf8.decode(bytes));
+  } on FormatException {
+    return null;
+  }
+}
+
+// --- Omarchy's own dock ------------------------------------------------------------
+//
+// Omarchy ships a dock of its own (shell plugin "dock", layer "omarchy-dock",
+// CLI omarchy-dock). On the same edge the two get in each other's way: its
+// auto-hide strip covers ours. The Launcher only reads its settings; it turns
+// it off only on the user's click (dock.omarchy_off), never by itself.
+
+const _omarchyDockVisibilities = ['always', 'first-app', 'hidden', 'off'];
+
+/// Omarchy's dock settings from a parsed shell.json, as its DockModel.js
+/// reads them: visibility always|first-app|hidden|off (missing: "hidden" when
+/// the old `autohide` is true, else "first-app"), position (missing: bottom).
+Map<String, String> omarchyDockConfig(Object? shell) {
+  final dock = shell is Map ? shell['dock'] : null;
+  final raw = dock is Map ? dock : const {};
+  String norm(Object? v) => v is String ? v.trim().toLowerCase() : '';
+  final visibility = norm(raw['visibility']);
+  final position = norm(raw['position']);
+  return {
+    'visibility': _omarchyDockVisibilities.contains(visibility)
+        ? visibility
+        : (raw['autohide'] == true ? 'hidden' : 'first-app'),
+    'position': dockPositions.contains(position) ? position : 'bottom',
+  };
+}
+
+/// Omarchy's dock where it is installed (omarchy-dock on PATH or the shell's
+/// dock plugin), else null. Its settings come from the user's shell.json, or
+/// Omarchy's defaults while that is missing or empty (as omarchy-shell-config).
+Map<String, String>? omarchyDock(Session session) {
+  final omarchy = session.environment['OMARCHY_PATH'] ?? '/usr/share/omarchy';
+  if (session.which('omarchy-dock') == null && !Directory(p.join(omarchy, 'shell/plugins/dock')).existsSync()) {
+    return null;
+  }
+  final mine = omarchyShellJson(session);
+  final file = (Posix.instance.readRegular(mine, 1024 * 1024)?.isNotEmpty ?? false)
+      ? mine
+      : p.join(omarchy, 'config/omarchy/shell.json');
+  return omarchyDockConfig(_readShellJson(file));
+}
+
+/// Both docks on one edge: ours switched on, Omarchy's not off, and its edge
+/// the one ours really uses (after the bar rule).
+bool dockConflict({required bool ourEnabled, required String ourEdge, required Map<String, String>? omarchyDock}) =>
+    ourEnabled && omarchyDock != null && omarchyDock['visibility'] != 'off' && omarchyDock['position'] == ourEdge;
+
+// --- where the dock can run ----------------------------------------------------------
+
+/// Whether the dock can run on [desktop] (Desktop.name): a layer shell to put
+/// it on the screen edge and a list of the open windows. [windows] says which
+/// list ("hyprland" or "toplevels"). Reasons: no_layer_shell_desktop (GNOME:
+/// Mutter has no layer shell), x11_session, no_window_backend (Sway, niri and
+/// the rest: a layer shell, but no window list the app reads), no_layer_shell
+/// (the gtk-layer-shell package is missing).
+({bool available, String? reason, String? windows}) dockAvailability(
+  String desktop, {
+  required bool hyprland,
+  required bool wayland,
+  required bool library,
+}) {
+  final String? windows;
+  String? reason;
+  if (desktop == 'gnome') {
+    windows = null;
+    reason = 'no_layer_shell_desktop';
+  } else if (desktop == 'kde' || desktop == 'cosmic') {
+    windows = wayland ? 'toplevels' : null;
+    if (!wayland) reason = 'x11_session';
+  } else if (hyprland) {
+    windows = 'hyprland'; // Omarchy, or Hyprland without it.
+  } else {
+    windows = null;
+    reason = 'no_window_backend';
+  }
+  reason ??= library ? null : 'no_layer_shell';
+  return (available: reason == null, reason: reason, windows: windows);
 }
 
 /// The layer-shell library is there (the dock process loads it itself and

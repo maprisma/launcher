@@ -49,7 +49,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Map<String, dynamic> admin = const {};
   bool adminPending = false;
 
-  /// The dock (Omarchy only): dock.state.
+  /// The dock (Omarchy, Hyprland, KDE Plasma, COSMIC): dock.state.
   Map<String, dynamic>? dock;
 
   /// Ask AI's helpers and the shared choice of all Maprisma apps
@@ -162,17 +162,61 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   /// A dock setting; switched on, the dock starts (a running one re-reads).
+  /// Switched on next to Omarchy's own dock on the same edge: said at once.
   Future<void> _setDock(String key, Object? value) async {
     try {
       final fresh = await widget.core('dock.set', {'key': key, 'value': value});
       if (mounted) setState(() => dock = fresh);
-      if (key == 'dock_enabled' && value == true) await widget.core('dock.start');
+      if (key == 'dock_enabled' && value == true) {
+        if (fresh['conflict'] == true && mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              key: const ValueKey('dock-conflict-snack'),
+              content: Text(_conflictText(fresh)),
+              duration: const Duration(seconds: 10),
+              action: SnackBarAction(label: tr("Turn off Omarchy's dock"), onPressed: _omarchyDockOff),
+            ));
+        }
+        await widget.core('dock.start');
+      }
     } on ServiceError {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not save the setting'))));
       }
     }
   }
+
+  String _edgeName(Object? edge) =>
+      {'bottom': tr('Bottom'), 'top': tr('Top'), 'left': tr('Left'), 'right': tr('Right')}[edge] ?? '$edge';
+
+  String _conflictText(Map state) => trf(
+    "Omarchy's own dock is on the same edge ({0}), so the two get in each other's way.",
+    [_edgeName(state['edge'])],
+  );
+
+  /// Omarchy's own dock off (omarchy-dock visibility off): only on this click.
+  Future<void> _omarchyDockOff() async {
+    try {
+      final fresh = await widget.core('dock.omarchy_off');
+      if (mounted) setState(() => dock = fresh);
+    } on ServiceError {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr("Could not turn off Omarchy's dock"))));
+      }
+    }
+  }
+
+  /// Why there is no dock here (dock.state's reason).
+  static String dockUnavailableText(Object? reason) => switch (reason) {
+    'no_layer_shell' => tr('The dock needs the gtk-layer-shell package (sudo pacman -S gtk-layer-shell).'),
+    'no_layer_shell_desktop' =>
+      tr("GNOME has no way for other apps to place a dock on the screen edge; use GNOME's own dock."),
+    'x11_session' => tr('The dock needs a Wayland session: on X11 no app can place a dock on the screen edge.'),
+    _ => tr(
+      'The dock needs a desktop whose open windows Maprisma Launcher can read: Omarchy, Hyprland, KDE Plasma or COSMIC.',
+    ),
+  };
 
   Future<void> _resetDock() async {
     try {
@@ -189,9 +233,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final state = dock;
     if (state == null) return const [];
     if (state['available'] != true) {
-      final why = state['reason'] == 'no_layer_shell'
-          ? tr('The dock needs the gtk-layer-shell package (sudo pacman -S gtk-layer-shell).')
-          : tr('The dock is only for Omarchy (Hyprland). GNOME and COSMIC have docks of their own.');
+      final why = dockUnavailableText(state['reason']);
       return [
         _row(tr('Show dock'), why, Text(tr('Not available'), key: const ValueKey('dock-unavailable'))),
         Padding(
@@ -224,10 +266,40 @@ class _SettingsPageState extends State<SettingsPage> {
           'A dock with your pinned apps and the running ones along a screen edge. Pin apps with “Pin to dock” in their menu.',
         ),
       ),
+      // Omarchy's own dock on the same edge: say so; turned off only by this button.
+      if (state['conflict'] == true)
+        Container(
+          key: const ValueKey('dock-conflict'),
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme.of(context).colorScheme.error),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_conflictText(state)),
+              const SizedBox(height: 4),
+              Text(
+                tr('Turn it off, or move this dock to another edge (Position).'),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                key: const ValueKey('dock-omarchy-off'),
+                onPressed: _omarchyDockOff,
+                child: Text(tr("Turn off Omarchy's dock")),
+              ),
+            ],
+          ),
+        ),
       choice(
         'dock_position',
         tr('Position'),
-        tr("The screen edge the dock sits on. The bar's edge is left out: the dock never covers the bar."),
+        bar == null
+            ? tr('The screen edge the dock sits on. Pick one your panel is not on.')
+            : tr("The screen edge the dock sits on. The bar's edge is left out: the dock never covers the bar."),
         [
           for (final p in const ['bottom', 'top', 'left', 'right'])
             if (p != bar) (p, names[p]!),

@@ -975,8 +975,9 @@ class AppsPageState extends State<AppsPage> {
       isRunning(app)
           ? ask('apps.quit_check', 'label')
           : Future<Object?>.value(),
-      // Pin to dock: only while the dock (Omarchy) is switched on.
-      omarchy ? dockState() : Future<Object?>.value(),
+      // Pin to dock: only while the dock is possible here and switched on
+      // (the core decides: Omarchy, Hyprland, KDE Plasma, COSMIC).
+      dockState(),
     ).wait;
     final dockSettings = dock is Map && dock['available'] == true
         ? dock['settings'] as Map?

@@ -1,6 +1,7 @@
 /// The dock's routes on a fixture home: Omarchy with a fake hyprctl (its
 /// window list from clients.json, every dispatch logged) and a fake uwsm-app;
-/// a generic desktop where the dock is not available.
+/// a generic desktop without Hyprland where the dock is not available
+/// (KDE Plasma, COSMIC, GNOME: dock_desktops_test.dart).
 library;
 
 import 'dart:convert';
@@ -187,10 +188,10 @@ void main() {
     expect(f.log('self.log'), [if (layerShellInstalled()) '--dock', '--toggle']);
   });
 
-  test('generic desktop: not available', () async {
+  test('generic desktop without Hyprland: not available (no window list)', () async {
     final g = Fixture(omarchy: false);
     addTearDown(g.dispose);
     final state = await g.call('dock.state');
-    expect([state['available'], state['reason']], [false, 'not_omarchy']);
+    expect([state['available'], state['reason']], [false, 'no_window_backend']);
   });
 }

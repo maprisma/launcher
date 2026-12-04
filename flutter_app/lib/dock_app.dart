@@ -1,5 +1,6 @@
-/// The dock (`maprisma-launcher --dock`, Omarchy only): pinned and running
-/// apps along a screen edge, as the Omarchy App Manager's dock.py. The runner
+/// The dock (`maprisma-launcher --dock`; Omarchy, Hyprland, KDE Plasma and
+/// COSMIC on Wayland): pinned and running apps along a screen edge, as the
+/// Omarchy App Manager's dock.py. The runner
 /// makes the window a gtk-layer-shell surface (my_application.cc); this side
 /// draws the dock and tells the runner its size, exclusive zone and input
 /// region over the "maprisma-launcher/dock" channel.
@@ -35,6 +36,10 @@ Future<void> _channel(String method, [Object? args]) async {
 }
 
 const pollInterval = Duration(seconds: 4); // A fallback: Hyprland's events update the dock at once.
+
+/// Without Hyprland's events (KDE Plasma, COSMIC) the dock looks this often
+/// while it is out; hidden (auto-hide), every [pollInterval].
+const quickPollInterval = Duration(seconds: 2);
 const hideDelay = Duration(milliseconds: 700);
 const _menuWidth = 220.0;
 
@@ -68,7 +73,10 @@ Future<void> runDock() async {
   dockChannel.setMethodCallHandler((call) async {
     if (call.method == 'reload') dockReload.value++;
   });
-  runApp(DockApp(core: backend.call, state: state, eventsPath: HyprEvents.socketPath(Platform.environment)));
+  // Hyprland's event socket only where its windows are the dock's (a stale
+  // HYPRLAND_INSTANCE_SIGNATURE in a KDE or COSMIC session is no event source).
+  final events = state['windows'] == 'hyprland' ? HyprEvents.socketPath(Platform.environment) : null;
+  runApp(DockApp(core: backend.call, state: state, eventsPath: events));
 }
 
 /// Counts "started again" (a second `--dock`): the dock re-reads its settings.
@@ -166,7 +174,11 @@ class DockViewState extends State<DockView> with TickerProviderStateMixin {
     revealed = !autohide;
     dockReload.addListener(reloadState);
     refresh(rescan: true);
-    _poll = Timer.periodic(pollInterval, (_) => refresh());
+    if (widget.eventsPath != null) {
+      _poll = Timer.periodic(pollInterval, (_) => refresh());
+    } else {
+      _poll = Timer.periodic(quickPollInterval, (_) => _quickPoll());
+    }
     // Newly installed apps and theme changes.
     _periodic = Timer.periodic(const Duration(seconds: 60), (_) {
       reloadState();
@@ -260,7 +272,17 @@ class DockViewState extends State<DockView> with TickerProviderStateMixin {
     _noteMtimes();
   }
 
-  /// Hyprland's windows and the apps (rescan: the app list read again).
+  int _hiddenTicks = 0;
+
+  /// No event source: a look every [quickPollInterval] while the dock is out,
+  /// every [pollInterval] while it is hidden.
+  void _quickPoll() {
+    if (!shown && ++_hiddenTicks * quickPollInterval.inMilliseconds < pollInterval.inMilliseconds) return;
+    _hiddenTicks = 0;
+    refresh();
+  }
+
+  /// The compositor's windows and the apps (rescan: the app list read again).
   Future<void> refresh({bool rescan = false}) async {
     if (_refreshing) {
       // One more pass afterwards, keeping a rescan that was asked for.
