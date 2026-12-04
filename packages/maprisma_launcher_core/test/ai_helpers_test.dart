@@ -234,7 +234,7 @@ echo "the answer"
         {'command': 'claude', 'installed': true, 'signed_in': false},
         {'command': 'codex', 'installed': false, 'signed_in': false},
         {'command': 'cursor-agent', 'installed': true, 'signed_in': true},
-        {'command': 'pi:l/m', 'installed': true, 'signed_in': true, 'local': true},
+        {'command': 'pi:l/m', 'installed': true, 'signed_in': true, 'model_server': true},
       ];
       expect(resolveAiChoice('auto', states), 'cursor-agent');
       expect(resolveAiChoice('claude', states), 'claude');

@@ -21,6 +21,9 @@ void main() {
       {'command': 'agy', 'name': 'Antigravity', 'installed': false, 'signed_in': false, 'verified': true},
       if (helpersReady)
         {'command': 'gemini', 'name': 'Gemini CLI', 'installed': true, 'signed_in': true, 'catalog': true, 'verified': false},
+      // pi with a model server (maybe Ollama): listed only when chosen, as an agent.
+      if (sharedChoice == 'pi:ollama/qwen3:8b')
+        {'command': 'pi:ollama/qwen3:8b', 'name': 'pi · qwen3:8b', 'installed': true, 'signed_in': true, 'model_server': true, 'verified': true},
     ];
     final installed = [for (final h in helpers) if (h['installed'] == true) h['command']];
     return {
@@ -105,7 +108,7 @@ void main() {
           ],
       },
       'ask.run' when '${params['request']}'.contains('local model') =>
-        throw ServiceError('helper_failed', 'Bad state: llama-server.service did not answer.'),
+        throw ServiceError('helper_failed', 'Bad state: Ollama is not running.'),
       'ask.run' when '${params['request']}'.contains('hidden') => {
         'action': 'list_hidden',
         'apps': ['k4'],
@@ -557,7 +560,19 @@ void main() {
     await tester.enterText(find.byType(TextField), 'ask the local model');
     await tester.tap(find.byTooltip('Ask'));
     await tester.pumpAndSettle();
-    expect(find.text('The helper did not answer. llama-server.service did not answer.'), findsOneWidget);
+    expect(find.text('The helper did not answer. Ollama is not running.'), findsOneWidget);
+  });
+
+  testWidgets('pi with a model server: never "on this PC"; the hint says Ollama may forward it', (tester) async {
+    sharedChoice = 'pi:ollama/qwen3:8b';
+    addTearDown(() => sharedChoice = 'auto');
+    await tester.pumpWidget(MaterialApp(home: AskPage(core: fake, apps: apps, actions: actions())));
+    await tester.pumpAndSettle();
+    final hint = tester.widget<Text>(find.byKey(const ValueKey('ask-helper-hint'))).data!;
+    expect(hint, startsWith('pi · qwen3:8b asks a model server only when you click Ask. Ollama can forward a question'));
+    expect(hint, contains('does not promise that it stays on this PC'));
+    expect(find.byIcon(Icons.computer), findsNothing);
+    expect(find.textContaining('nothing leaves the computer'), findsNothing);
   });
 
   testWidgets('shortcuts: the hint card lists them as cards; ✕ removes; Add shows the card with the proposed key', (tester) async {

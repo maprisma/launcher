@@ -184,7 +184,7 @@ const ownHelpers = <Helper>[
 ];
 
 /// Hermes's default model (~/.hermes/config.yaml, read bounded, a few lines
-/// of YAML by indentation): its name and, when it runs on this PC, where.
+/// of YAML by indentation): its name and, when its server is on a loopback address, where.
 ({String? model, LocalModel? local}) hermesModel(Session session) {
   final bytes = Posix.instance.readRegular(p.join(session.home, '.hermes/config.yaml'), 1024 * 1024);
   if (bytes == null) return (model: null, local: null);
@@ -252,8 +252,9 @@ Future<List<({String provider, String model})>?> piListedModels(Session session)
   return found;
 }
 
-/// Local LLMs pi is connected to (~/.pi/agent/models.json): providers on this
-/// PC and their chat models; each can answer Ask AI without the web.
+/// Model servers pi is connected to (~/.pi/agent/models.json): providers on a loopback
+/// address and their chat models, run with pi `--offline`. pi stays an AI agent and the
+/// server may be Ollama, so none of them is "local".
 /// Speech, embedding and tokenizer models are left out (Maprisma's notChat).
 final _notChat = RegExp(
   r'tts|whisper|embed|rerank|tokenizer|mmproj|clip|vae|diffusion|flux|sdxl|stable-?diffusion|speech|asr|vision-encoder',
@@ -263,7 +264,13 @@ final _piName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$');
 
 typedef LocalModel = ({String provider, String model, String host, int port});
 
-/// pi's configuration (bounded reads): its local models, and its default.
+/// What Ask AI says when [m]'s model server does not answer (nothing is started).
+String modelServerDown(LocalModel m) =>
+    m.port == 11434 || m.provider.toLowerCase().contains('ollama')
+    ? 'Ollama is not running.'
+    : 'The model server ${m.provider} (${m.host}:${m.port}) is not running.';
+
+/// pi's configuration (bounded reads): its loopback model servers' models, and its default.
 ({List<LocalModel> local, String? provider, String? model}) piModels(Session session) {
   Map? read(String name) {
     final bytes = Posix.instance.readRegular(p.join(session.home, '.pi/agent', name), 1024 * 1024);
@@ -304,7 +311,7 @@ typedef LocalModel = ({String provider, String model, String host, int port});
   );
 }
 
-/// A local model's helper id: `pi:<provider>/<model>`.
+/// A loopback model server model's helper id: `pi:<provider>/<model>`.
 String localHelperId(LocalModel m) => 'pi:${m.provider}/${m.model}';
 
 const askTask = 'ask-ai';
@@ -350,11 +357,16 @@ Future<List<Map<String, dynamic>>> helperStates(
               (h.command == 'hermes' && hermes?.local != null) ||
               h.env.any((e) => (session.environment[e] ?? '').isNotEmpty) ||
               h.files.any((f) => FileSystemEntity.typeSync(p.join(session.home, f)) != FileSystemEntityType.notFound),
-          if ((h.command == 'pi' && piLocalDefault) || (h.command == 'hermes' && hermes?.local != null)) 'local': true,
+          // An AI agent is never "local", also with a model server on a loopback address
+          // (that may be Ollama, which can forward a question to a cloud model).
+          if ((h.command == 'pi' && piLocalDefault) || (h.command == 'hermes' && hermes?.local != null))
+            'model_server': true,
           'login': h.login,
           'note': h.note,
         },
-    // Every local chat model pi knows, on its own: no tokens, nothing leaves the PC.
+    // Every chat model of pi's loopback model servers, on its own. pi is an AI agent, and
+    // the server may be Ollama (which can forward a question to a cloud model): never
+    // "local", no promise that the question stays on this PC.
     for (final m in pi?.local ?? const <LocalModel>[])
       // pi's default model is the "pi" entry already.
       if (!(m.provider == pi!.provider && m.model == pi.model))
@@ -363,10 +375,12 @@ Future<List<Map<String, dynamic>>> helperStates(
           'name': 'pi · ${m.model}',
           'installed': true,
           'signed_in': true,
-          'local': true,
+          'model_server': true,
           'login': '',
           'verified': true,
-          'note': 'On this PC (${m.provider}): no tokens, nothing leaves the computer.',
+          'note': 'Through pi and the model server ${m.provider} (${m.host}:${m.port}). pi is an AI agent '
+              'and the server may forward a question (Ollama can, to a cloud model), so Maprisma Launcher '
+              'does not promise that it stays on this PC.',
         },
     // pi's online models it can use now (a provider signed in, e.g. DeepSeek).
     for (final m in piOnline)
@@ -791,7 +805,7 @@ final class AskRunner {
     List<({String provider, String model})> piOnline = const [],
     bool web = false,
   }) async {
-    // `pi:<provider>/<model>`: one of pi's local models (only one it lists now).
+    // `pi:<provider>/<model>`: one of pi's loopback model servers' models (only one it lists now).
     final base = command.startsWith('pi:') ? 'pi' : command;
     final helper = helpers.firstWhere((h) => h.command == base, orElse: () => throw StateError('unknown helper'));
     if (web && base != 'claude') throw StateError('web search requires Claude Code');
@@ -814,7 +828,7 @@ final class AskRunner {
           : piOnline.where((m) => 'pi:${m.provider}/${m.model}' == command).firstOrNull;
       if (command != 'pi' && local == null && online == null) throw StateError('unknown helper');
       if (local != null) {
-        await ensureLocalServer(local);
+        await requireModelServer(local);
         extra.addAll(['--offline', '--provider', local.provider, '--model', local.model]);
       } else if (online != null) {
         extra.addAll(['--provider', online.provider, '--model', online.model]);
@@ -822,7 +836,7 @@ final class AskRunner {
     }
     if (base == 'hermes') {
       final local = hermesModel(session).local;
-      if (local != null) await ensureLocalServer(local);
+      if (local != null) await requireModelServer(local);
     }
     final work = p.join(session.home, '.cache/maprisma-launcher/ask');
     Directory(work).createSync(recursive: true);
@@ -904,41 +918,18 @@ final class AskRunner {
     }
   }
 
-  /// A local model's server answers on its port; if not, its user service
-  /// (llama-server on 8080, ollama on 11434) is started, then waited for up
-  /// to a minute. Only after the user's click on Ask.
-  Future<void> ensureLocalServer(LocalModel m) async {
-    Future<bool> open() async {
-      try {
-        final socket = await Socket.connect(m.host, m.port, timeout: const Duration(milliseconds: 500));
-        socket.destroy();
-        return true;
-      } on Object {
-        return false;
-      }
+  /// The model server pi or Hermes is set to must answer on its port; one that is down is
+  /// an error ("Ollama is not running."). Nothing is ever started for a question: no
+  /// `ollama.service`, `llama-server.service` or any other unit.
+  Future<void> requireModelServer(LocalModel m) async {
+    try {
+      final socket = await Socket.connect(m.host, m.port, timeout: const Duration(milliseconds: 500));
+      socket.destroy();
+      return;
+    } on Object {
+      // Down: said below.
     }
-
-    if (await open()) return;
-    final unit = switch (m.port) {
-      8080 => 'llama-server.service',
-      11434 => 'ollama.service',
-      _ => null,
-    };
-    final systemctl = session.which('systemctl');
-    if (unit == null || systemctl == null) throw StateError('The local model server (${m.provider}) is not running.');
-    // --no-block: the port is waited for below; a hung unit cannot hang Ask.
-    final started = await readBoundedText(
-      [systemctl, '--user', 'start', '--no-block', unit],
-      timeout: const Duration(seconds: 10),
-      environment: session.environment,
-      includeParentEnvironment: false,
-    );
-    if (started == null) throw StateError('Could not start $unit.');
-    for (var i = 0; i < 120; i++) {
-      if (await open()) return;
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    }
-    throw StateError('$unit did not answer.');
+    throw StateError(modelServerDown(m));
   }
 
   /// plugin_ai.record: one line in ~/.local/state/omarchy-plugin-ai/runs.json

@@ -303,7 +303,9 @@ fi
       // pi's default (Qwen, local) once, as "pi"; the other local chat model on its own.
       expect([for (final h in pis) h['command']], ['pi', 'pi:llama-local/gemma-4-12B-it-QAT-Q4_0']);
       expect(pis.first['name'], 'pi · Qwen3.8-27B-Q4_K_M');
-      expect(pis.every((h) => h['local'] == true && h['signed_in'] == true), isTrue);
+      // pi is an AI agent: with a model server it is never "local" (the server may be Ollama).
+      expect(pis.every((h) => h['local'] == null && h['model_server'] == true && h['signed_in'] == true), isTrue);
+      expect('${pis.last['note']}', contains('does not promise that it stays on this PC'));
 
       final r = await call('ask.run', {'request': 'which apps are hidden?', 'helper': 'pi:llama-local/gemma-4-12B-it-QAT-Q4_0'});
       expect(r['result'], {'action': 'list_hidden', 'apps': [], 'proposals': {}}, reason: '$r');
@@ -352,7 +354,8 @@ printf '%s\n' "$@" > "$HOME/hermes-argv.txt"; cat > "$HOME/hermes-stdin.txt"; ec
       expect(byCommand.keys.where((k) => '$k'.contains('evil')), isEmpty);
       expect(helpers.where((h) => h['command'] == 'pi:deepseek/deepseek-chat'), hasLength(1)); // listed twice by pi
       expect(byCommand['hermes'], containsPair('name', 'Hermes · qwen3.8-27b-q4_k_m:latest'));
-      expect(byCommand['hermes'], containsPair('local', true));
+      expect(byCommand['hermes'], containsPair('model_server', true));
+      expect(byCommand['hermes'], isNot(contains('local')));
 
       final r1 = await call('ask.run', {'request': 'which apps are hidden?', 'helper': 'pi:deepseek/deepseek-chat'});
       expect(r1['error'], isNull, reason: '$r1');
@@ -368,6 +371,38 @@ printf '%s\n' "$@" > "$HOME/hermes-argv.txt"; cat > "$HOME/hermes-stdin.txt"; ec
       expect(h, isNot(contains('which apps are hidden?')));
       expect(File(p.join(home.path, 'hermes-stdin.txt')).readAsStringSync(),
           contains('which apps are hidden?'));
+    });
+
+    test('a model server that is down is an error; nothing is started (no ollama.service)', () async {
+      // A port nobody listens on: bound, then closed again.
+      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = probe.port;
+      await probe.close();
+      final agent = Directory(p.join(home.path, '.pi/agent'))..createSync(recursive: true);
+      File(p.join(agent.path, 'models.json')).writeAsStringSync(jsonEncode({
+        'providers': {
+          'ollama': {'baseUrl': 'http://127.0.0.1:$port/v1', 'models': [{'id': 'qwen3:8b'}]},
+        },
+      }));
+      File(p.join(agent.path, 'settings.json')).writeAsStringSync(
+        jsonEncode({'defaultProvider': 'ollama', 'defaultModel': 'qwen3:8b'}),
+      );
+      File(p.join(bin, 'pi'))
+        .writeAsStringSync('#!/bin/sh\n[ "\$1" = "--list-models" ] && exit 0\ntouch "\$HOME/pi-asked"\necho \'{"action": "list_hidden"}\'\n');
+      // A systemctl that would leave a trace if anything tried to start a unit.
+      File(p.join(bin, 'systemctl'))
+        .writeAsStringSync('#!/bin/sh\necho "\$@" >> "\$HOME/systemctl-calls.txt"\n');
+      for (final f in ['pi', 'systemctl']) {
+        Process.runSync('chmod', ['+x', p.join(bin, f)]);
+      }
+      final r = await call('ask.run', {'request': 'which apps are hidden?', 'helper': 'pi'});
+      expect('${r['error']}', contains('Ollama is not running.'), reason: '$r');
+      expect(File(p.join(home.path, 'systemctl-calls.txt')).existsSync(), isFalse);
+      expect(File(p.join(home.path, 'pi-asked')).existsSync(), isFalse, reason: 'no question sent');
+      expect(
+        modelServerDown((provider: 'llama', model: 'm', host: '127.0.0.1', port: 8080)),
+        'The model server llama (127.0.0.1:8080) is not running.',
+      );
     });
 
     test('a helper that is not installed is refused', () async {

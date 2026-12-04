@@ -355,6 +355,15 @@ class _AskPageState extends State<AskPage> {
       ? choice
       : 'auto';
 
+  /// What a question to [h] means: an agent's plan or tokens, or for pi / Hermes with a
+  /// model server that it may still leave this PC (Ollama can forward it to a cloud model).
+  static String _helperHint(Map<String, dynamic>? h) => h?['model_server'] == true
+      ? trf(
+          '{0} asks a model server only when you click Ask. Ollama can forward a question to a cloud model, so Maprisma Launcher does not promise that it stays on this PC.',
+          [h?['name'] ?? ''],
+        )
+      : trf('Uses your {0} plan or tokens, only when you click Ask.', [h?['name'] ?? '']);
+
   /// A helper's name, "(untested)" when the catalog's entry was never tried.
   static String helperLabel(Map h) =>
       '${h['name']}${h['verified'] == false ? tr(' (untested)') : ''}';
@@ -401,7 +410,7 @@ class _AskPageState extends State<AskPage> {
       if (mounted) {
         setState(
           () => error = e.code == 'helper_failed'
-              // Why, when the core knows (e.g. the local model server did not start).
+              // Why, when the core knows (e.g. "Ollama is not running.").
               ? [tr('The helper did not answer.'), ?_why(e.reason)].join(' ')
               : e.code == 'github_off'
               ? tr('GitHub is switched off as an app source. Switch it on in Settings › App sources.')
@@ -727,21 +736,10 @@ class _AskPageState extends State<AskPage> {
                         ))
                           DropdownMenuItem(
                             value: h['command'] as String,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // On this PC: a local model, no tokens.
-                                if (h['local'] == true) ...[
-                                  Tooltip(
-                                    message: tr('On this PC'),
-                                    child: const Icon(Icons.computer, size: 16),
-                                  ),
-                                  const SizedBox(width: 8),
-                                ],
-                                Text(
-                                  '${helperLabel(h)}${h['signed_in'] == true ? '' : ' (${tr('needs sign-in')})'}',
-                                ),
-                              ],
+                            // No helper is "on this PC": every one is an AI agent, also
+                            // pi or Hermes with a model server (which may be Ollama).
+                            child: Text(
+                              '${helperLabel(h)}${h['signed_in'] == true ? '' : ' (${tr('needs sign-in')})'}',
                             ),
                           ),
                       ],
@@ -751,13 +749,17 @@ class _AskPageState extends State<AskPage> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        '${chosen?['local'] == true ? trf('Runs on this PC with {0}: no tokens, nothing leaves the computer.', [chosen?['name'] ?? '']) : trf('Uses your {0} plan or tokens, only when you click Ask.', [chosen?['name'] ?? ''])} '
-                        '${tr('Enter asks, Ctrl+Enter: new line.')}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                      // Cut to one line here; the whole text in the tooltip.
+                      child: Tooltip(
+                        message: _helperHint(chosen),
+                        child: Text(
+                          '${_helperHint(chosen)} ${tr('Enter asks, Ctrl+Enter: new line.')}',
+                          key: const ValueKey('ask-helper-hint'),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],

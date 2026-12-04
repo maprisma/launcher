@@ -5,7 +5,8 @@
 /// every other key, atomically (tmp + rename), folder 0700, file 0600.
 ///
 /// "auto": the first installed helper in the catalog's order (one that seems
-/// signed in first), the local models after them. A chosen helper that isn't
+/// signed in first), pi's model-server models after them (AI agents all; none
+/// is "local"). A chosen helper that isn't
 /// installed falls back to auto. Maprisma Settings › AI sets the same file.
 library;
 
