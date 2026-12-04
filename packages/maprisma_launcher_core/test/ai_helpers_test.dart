@@ -44,11 +44,11 @@ final class World {
 
 String catalogText(int version, List<Object?> helpers) => jsonEncode({'version': version, 'helpers': helpers});
 
-Map<String, Object?> entry(String id, {List<Object?>? argv, bool stdin = false, bool verified = false, Object? ask = const {}}) => {
+Map<String, Object?> entry(String id, {List<Object?>? argv, bool stdin = true, bool verified = false, Object? ask = const {}}) => {
   'id': id,
   'name': id.toUpperCase(),
   'command': id,
-  'ask': ask == null ? null : {'argv': argv ?? [id, '-p', '{prompt}'], 'stdin': stdin},
+  'ask': ask == null ? null : {'argv': argv ?? [id, '-p'], 'stdin': stdin},
   'task': {'argv': [id, '{prompt}']},
   'verified': verified,
 };
@@ -78,19 +78,20 @@ void main() {
       expect(ids, isNot(contains('opencode')), reason: 'no ask');
     });
 
-    test('parse: broken entries and repeated ids are left out; not a catalog is null', () {
-      final c = parseHelpersCatalog(catalogText(3, [
+    test('parse: broken entries, prompts in argv, entries without stdin and repeated ids are left out; not a catalog is null', () {
+      final c = parseHelpersCatalog(catalogText(4, [
         entry('good', verified: true),
         entry('noask', ask: null),
         entry('../evil'),
-        {'id': 'path', 'command': '/bin/sh', 'ask': {'argv': ['/bin/sh', '{prompt}']}},
-        entry('noprompt', argv: ['noprompt', '-p']),
-        entry('other', argv: ['sh', '-c', '{prompt}']),
+        {'id': 'path', 'command': '/bin/sh', 'ask': {'argv': ['/bin/sh', '-p'], 'stdin': true}},
+        entry('nostdin', argv: ['nostdin', '-p'], stdin: false),
+        entry('inargv', argv: ['inargv', '-p', '{prompt}']),
+        entry('other', argv: ['sh', '-c', '-p']),
         entry('piped', argv: ['piped', '-'], stdin: true),
-        {'id': 'good', 'command': 'again', 'ask': {'argv': ['again', '{prompt}']}},
+        {'id': 'good', 'command': 'again', 'ask': {'argv': ['again', '-p'], 'stdin': true}},
         'garbage',
       ]))!;
-      expect(c.version, 3);
+      expect(c.version, 4);
       expect([for (final h in c.helpers) h.id], ['good', 'piped']);
       expect(c.helpers[0].verified, isTrue);
       expect(c.helpers[1].verified, isFalse);
@@ -162,7 +163,7 @@ void main() {
       expect(states.containsKey('gemini'), isFalse, reason: 'installed, but no one-shot ask: not offered');
     });
 
-    test('a catalog agent gets the prompt as one argument, not on stdin; stdout is the answer', () async {
+    test('a catalog agent gets the prompt only on stdin, never as an argument; stdout is the answer', () async {
       w.fake('cursor-agent', r'''
 for a in "$@"; do printf '[%s]' "$a"; done > "$HOME/args"
 cat > "$HOME/stdin"
@@ -170,18 +171,77 @@ echo "the answer"
 ''');
       const prompt = '-rf it\'s "odd"\n\$HOME `x`';
       expect(await AskRunner(w.session()).run('cursor-agent', prompt), 'the answer\n');
-      expect(File('${w.home}/args').readAsStringSync(), '[-p][--mode][ask][--sandbox][enabled][--output-format][text][ $prompt]');
-      expect(File('${w.home}/stdin').readAsStringSync(), '');
+      expect(File('${w.home}/args').readAsStringSync(), '[-p][--mode][ask][--sandbox][enabled][--output-format][text]');
+      expect(File('${w.home}/stdin').readAsStringSync(), prompt);
     });
 
-    test('a stdin entry gets it on stdin; a prompt too long for one argument is refused', () async {
-      w.writeFile(systemHelpersCatalog,
-          catalogText(shippedHelpersCatalog.version, [entry('piped', argv: ['piped', '-'], stdin: true), entry('argy')]));
+    test('a stdin entry gets even a long prompt on stdin; an entry with the prompt in argv is never run', () async {
+      w.writeFile(
+        systemHelpersCatalog,
+        catalogText(shippedHelpersCatalog.version, [
+          entry('piped', argv: ['piped', '-'], stdin: true),
+          entry('argy', argv: ['argy', '-p', '{prompt}'], stdin: false),
+        ]),
+      );
       w.fake('piped', 'cat');
       w.fake('argy', 'echo ran > "\$HOME/ran"');
       expect(await AskRunner(w.session()).run('piped', 'hello'), 'hello');
-      await expectLater(AskRunner(w.session()).run('argy', 'x' * (argvPromptMax + 1)), throwsA(isA<StateError>()));
+      final long = 'x' * (argvPromptMax + 1);
+      expect(await AskRunner(w.session()).run('piped', long), long);
+      await expectLater(AskRunner(w.session()).run('argy', 'hi'), throwsA(isA<StateError>()));
       expect(File('${w.home}/ran').existsSync(), isFalse);
+    });
+
+    test('an agy-format helper gets one NDJSON message on stdin and its result event is the answer', () async {
+      final streamArgv = ['agyish', '--input-format', 'stream-json', '--output-format', 'stream-json'];
+      w.writeFile(systemHelpersCatalog, catalogText(shippedHelpersCatalog.version, [entry('agyish', argv: streamArgv)]));
+      w.fake('agyish', r'''
+for a in "$@"; do printf '[%s]' "$a"; done > "$HOME/args"
+cat > "$HOME/stdin"
+cat "$HOME/reply"
+''');
+      w.fake('agy', r'''
+for a in "$@"; do printf '[%s]' "$a"; done > "$HOME/agy-args"
+cat > "$HOME/agy-stdin"
+cat "$HOME/reply"
+''');
+      final ok = jsonEncode({
+        'event': 'result',
+        'result': {'status': 'SUCCESS', 'response': 'Firefox'},
+      });
+      File('${w.home}/reply').writeAsStringSync('{"event":"start"}\n$ok\n');
+      const prompt = 'find app SECRET-LAUNCHER-42';
+      expect(await AskRunner(w.session()).run('agyish', prompt), 'Firefox');
+      expect(File('${w.home}/args').readAsStringSync(), '[--input-format][stream-json][--output-format][stream-json]');
+      final stdin = File('${w.home}/stdin').readAsStringSync();
+      expect(stdin.endsWith('\n'), isTrue);
+      expect(stdin.trim().split('\n'), hasLength(1));
+      final message = jsonDecode(stdin) as Map;
+      expect(message['event'], 'user');
+      expect(message['message']['content'][0]['text'], prompt);
+
+      // Own agy helper also runs in stream-json mode without prompt in argv.
+      expect(await AskRunner(w.session()).run('agy', prompt), 'Firefox');
+      expect(File('${w.home}/agy-args').readAsStringSync(), isNot(contains('SECRET-LAUNCHER-42')));
+      expect(File('${w.home}/agy-args').readAsStringSync(), contains('[--input-format][stream-json]'));
+      final agyMessage = jsonDecode(File('${w.home}/agy-stdin').readAsStringSync()) as Map;
+      expect(agyMessage['message']['content'][0]['text'], prompt);
+
+      // agy's own error, and output without a result event, are helper failures
+      final failed = jsonEncode({
+        'event': 'result',
+        'result': {'status': 'ERROR', 'error': 'quota exceeded'},
+      });
+      File('${w.home}/reply').writeAsStringSync('$failed\n');
+      await expectLater(
+        AskRunner(w.session()).run('agyish', prompt),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', 'quota exceeded')),
+      );
+      File('${w.home}/reply').writeAsStringSync('plain text, no events');
+      await expectLater(
+        AskRunner(w.session()).run('agyish', prompt),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', 'no answer')),
+      );
     });
   });
 

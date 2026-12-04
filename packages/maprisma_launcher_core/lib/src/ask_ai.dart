@@ -135,8 +135,18 @@ const ownHelpers = <Helper>[
   (
     command: 'agy',
     name: 'Antigravity',
-    // agy has no tool-free mode: plan mode (no edits) in its sandbox.
-    argv: ['agy', '-p', '--mode', 'plan', '--sandbox', '--disable-slash-commands', '--output-format', 'text'],
+    // agy has no tool-free mode: plan mode (no edits) in its sandbox, prompt via stream-json stdin.
+    argv: [
+      'agy',
+      '--input-format',
+      'stream-json',
+      '--output-format',
+      'stream-json',
+      '--mode',
+      'plan',
+      '--sandbox',
+      '--disable-slash-commands',
+    ],
     files: ['.gemini/antigravity-cli/history.jsonl'],
     env: ['GEMINI_API_KEY'],
     login: 'agy',
@@ -820,11 +830,7 @@ final class AskRunner {
     final binary = await findHelperCommand(helper.argv.first, session.home, session.environment);
     if (binary == null) throw StateError('not installed');
     final catalog = helper.catalog;
-    // A catalog helper takes the prompt as one argument (unless its entry says stdin).
-    final promptInArgv = catalog != null && !catalog.stdin;
-    if (promptInArgv && utf8.encode(prompt).length > argvPromptMax) {
-      throw StateError('The question is too long for this helper.');
-    }
+    // A catalog helper reads the prompt from stdin only, never from argv (which /proc shows).
     final extra = <String>[];
     if (base == 'pi') {
       final pi = piModels(session);
@@ -859,14 +865,30 @@ final class AskRunner {
     }
 
     removeAnswer();
-    final argv = catalog != null
-        ? catalogAskArgv(catalog, binary, prompt)
-        : [
-            binary,
-            for (final a in helper.argv.skip(1))
-              a == '{answer}' ? answerFile : a,
-            ...extra,
-          ];
+    final List<String> argv;
+    if (catalog != null) {
+      try {
+        argv = catalogAskArgv(catalog, binary);
+      } on ArgumentError {
+        throw StateError('this helper cannot read the question from stdin');
+      }
+    } else {
+      argv = [
+        binary,
+        for (final a in helper.argv.skip(1)) a == '{answer}' ? answerFile : a,
+        ...extra,
+      ];
+    }
+    final formatHelper =
+        catalog ??
+        (
+          id: helper.command,
+          name: helper.name,
+          command: helper.argv.first,
+          argv: helper.argv,
+          stdin: true,
+          verified: helper.verified,
+        );
     if (web) {
       argv[argv.indexOf('--tools') + 1] = 'WebSearch,WebFetch';
       argv.addAll(['--allowedTools', 'WebSearch,WebFetch']);
@@ -891,7 +913,7 @@ final class AskRunner {
       final errDone = process.stderr.drain<void>();
       process.stdin.done.ignore();
       try {
-        if (!promptInArgv) process.stdin.add(utf8.encode(prompt));
+        process.stdin.add(catalogAskStdin(prompt, helper: formatHelper));
       } on Object {
         // It went away; its exit code says how.
       }
@@ -912,7 +934,14 @@ final class AskRunner {
       if (hasAnswer && answerBytes == null) {
         throw StateError('The helper answer file is not a regular file within the size limit.');
       }
-      final text = utf8.decode(answerBytes ?? out.takeBytes(), allowMalformed: true);
+      var text = utf8.decode(answerBytes ?? out.takeBytes(), allowMalformed: true);
+      if (catalogAskFormat(formatHelper) == 'stream-json') {
+        try {
+          text = catalogAskAnswer(formatHelper, text);
+        } on FormatException {
+          throw StateError('no answer');
+        }
+      }
       ok = true;
       result = 'answered';
       return text;
