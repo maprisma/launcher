@@ -45,7 +45,7 @@ import 'updates.dart';
 import 'protocol.dart';
 import 'shortcuts.dart' show defaultMods;
 
-const coreVersion = '0.5.4';
+const coreVersion = '0.5.5';
 
 /// An entry's stable key: its desktop file, else its kind and id.
 String appKey(Map app) {
@@ -1467,16 +1467,28 @@ final class CoreService {
     };
   }
 
+  Map<String, String> _knownHelperNames() => {
+    for (final h in helpers) h.command: h.name,
+  };
+
   /// Ask AI's helpers, the shared choice (`choice`: "auto" or an id; before
   /// the shared file exists, the Launcher's former `ask_helper`) and the
-  /// helper it means now (`chosen`, null when none is installed).
+  /// helper it means now (`chosen`, null when none is installed or when the
+  /// chosen helper is unavailable, in which case `missing` names it).
   Future<Map<String, dynamic>> _askHelpers() async {
     final states = await helperStates(session, piOnline: await _piOnlineNow());
     final choice = readAiChoice(session, legacy: settings.raw()['ask_helper']);
+    final chosen = resolveAiChoice(choice, states);
+    final missing = unavailableAiChoice(
+      choice,
+      states,
+      knownNames: _knownHelperNames(),
+    );
     return {
       'helpers': states,
       'choice': choice,
-      'chosen': resolveAiChoice(choice, states),
+      'chosen': chosen,
+      'missing': ?missing,
       // Web discovery: on in Maprisma Settings › AI, and only for helpers with
       // a web-only mode (webSearchHelpers).
       'web_search': readAiWebSearch(session),
@@ -1495,10 +1507,8 @@ final class CoreService {
         ? params['helper'] as String
         : '';
     final piOnline = await _piOnlineNow();
-    final state = (await helperStates(
-      session,
-      piOnline: piOnline,
-    )).where((h) => h['command'] == command).firstOrNull;
+    final states = await helperStates(session, piOnline: piOnline);
+    final state = states.where((h) => h['command'] == command).firstOrNull;
     final language = params['language'] is String
         ? params['language'] as String
         : null;
@@ -1543,7 +1553,20 @@ final class CoreService {
       };
     }
     if (state == null || state['installed'] != true) {
-      throw ServiceError('no_helper');
+      final target = command.isNotEmpty
+          ? command
+          : readAiChoice(session, legacy: settings.raw()['ask_helper']);
+      final missing = unavailableAiChoice(
+        target,
+        states,
+        knownNames: _knownHelperNames(),
+      );
+      throw ServiceError(
+        'no_helper',
+        missing != null
+            ? '$missing is not available. Start it or choose another helper in Maprisma Settings.'
+            : null,
+      );
     }
     final answer = params['answer'] is String
         ? (params['answer'] as String)

@@ -412,9 +412,27 @@ printf '%s\n' "$@" > "$HOME/hermes-argv.txt"; cat > "$HOME/hermes-stdin.txt"; ec
       );
     });
 
-    test('a helper that is not installed is refused', () async {
-      final r = await call('ask.run', {'request': 'x', 'helper': 'codex'});
+    test('a helper that is not installed is refused and named, without falling back', () async {
+      // Isolated PATH (only the fake bin with claude): codex is genuinely absent even if installed on the host.
+      final isolated = CoreService(
+        githubReleases: GithubReleases(fetch: (_) async => {'items': []}),
+        environment: {
+          'HOME': home.path,
+          'PATH': bin,
+          'XDG_CONFIG_HOME': p.join(home.path, 'config'),
+          'XDG_DATA_HOME': p.join(home.path, 'data'),
+          'XDG_DATA_DIRS': p.join(home.path, 'none'),
+          'XDG_STATE_HOME': p.join(home.path, 'state'),
+          'MAPRISMA_LAUNCHER_DESKTOP': 'generic',
+        },
+      );
+      Future<Map> callIsolated(String method, [Map<String, dynamic> params = const {}]) async =>
+          jsonDecode(await isolated.handleAsync(jsonEncode({'id': 1, 'protocol': 1, 'method': method, 'params': params})))
+              as Map;
+      final r = await callIsolated('ask.run', {'request': 'x', 'helper': 'codex'});
       expect(r['error']['code'], 'no_helper');
+      expect('${r['error']['message']}', contains('Codex is not available.'));
+      expect(File(p.join(home.path, 'argv.txt')).existsSync(), isFalse, reason: 'claude must not be substituted');
     });
 
     test('Ask AI manage: moves Craft apps into Craft group and creates/renames groups via shared MCP tools', () async {

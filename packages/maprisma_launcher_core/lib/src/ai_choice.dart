@@ -6,8 +6,8 @@
 ///
 /// "auto": the first installed helper in the catalog's order (one that seems
 /// signed in first), pi's model-server models after them (AI agents all; none
-/// is "local"). A chosen helper that isn't
-/// installed falls back to auto. Maprisma Settings › AI sets the same file.
+/// is "local"). A chosen helper that isn't installed fails closed (never falls
+/// back to another helper). Maprisma Settings › AI sets the same file.
 library;
 
 import 'dart:io';
@@ -95,20 +95,34 @@ void writeAiChoice(Session session, String value) {
 }
 
 /// The helper id to use for [choice] among [states] (helperStates' entries):
-/// the chosen one when installed, else the first installed that seems signed
-/// in, else the first installed; null when none is.
+/// when [choice] is `"auto"`, the first installed that seems signed in, else
+/// the first installed (null when none is); when [choice] names a helper, that
+/// helper only if installed, else null (never falls back to another helper).
 String? resolveAiChoice(String choice, List<Map<String, dynamic>> states) {
   final installed = [
     for (final h in states)
       if (h['installed'] == true) h,
   ];
   if (choice != aiAuto) {
-    final hit = installed.where((h) => h['command'] == choice).firstOrNull;
-    if (hit != null) return choice;
+    return installed.any((h) => h['command'] == choice) ? choice : null;
   }
   return ((installed.where((h) => h['signed_in'] == true).firstOrNull ??
           installed.firstOrNull)?['command'])
       as String?;
+}
+
+/// When [choice] names a helper that is not installed in [states], returns its
+/// display name (from [states] or [knownNames], else [choice]); returns null
+/// when [choice] is `"auto"` or is installed.
+String? unavailableAiChoice(
+  String choice,
+  List<Map<String, dynamic>> states, {
+  Map<String, String> knownNames = const {},
+}) {
+  if (choice == aiAuto || resolveAiChoice(choice, states) != null) return null;
+  final entry = states.where((h) => h['command'] == choice).firstOrNull;
+  if (entry?['name'] case final String name when name.isNotEmpty) return name;
+  return knownNames[choice] ?? choice;
 }
 
 String sharedAiFile(Session session) =>

@@ -7,16 +7,25 @@ import 'package:maprisma_launcher/settings_page.dart';
 void main() {
   final calls = <Map<String, dynamic>>[];
   var choice = 'auto';
-  Map<String, dynamic> helpers() => {
-    'helpers': [
+  Map<String, dynamic> helpers() {
+    final list = [
       {'command': 'claude', 'name': 'Claude Code', 'installed': true, 'signed_in': true, 'verified': true},
       {'command': 'codex', 'name': 'Codex', 'installed': false, 'signed_in': false, 'verified': true},
       {'command': 'agy', 'name': 'Antigravity', 'installed': true, 'signed_in': true, 'verified': true},
       {'command': 'gemini', 'name': 'Gemini CLI', 'installed': true, 'signed_in': true, 'catalog': true, 'verified': false},
-    ],
-    'choice': choice,
-    'chosen': choice == 'auto' ? 'claude' : choice,
-  };
+    ];
+    final installed = [for (final h in list) if (h['installed'] == true) h['command']];
+    final chosen = choice == 'auto' ? installed.firstOrNull : (installed.contains(choice) ? choice : null);
+    final missing = choice != 'auto' && chosen == null
+        ? (list.where((h) => h['command'] == choice).firstOrNull?['name'] ?? (choice == 'grok' ? 'Grok' : choice))
+        : null;
+    return {
+      'helpers': list,
+      'choice': choice,
+      'chosen': chosen,
+      'missing': ?missing,
+    };
+  }
   Future<Map<String, dynamic>> core(String method, [Map<String, dynamic> params = const {}]) async {
     calls.add({'method': method, ...params});
     if (method == 'ai.helper.set') choice = params['helper'] as String;
@@ -105,5 +114,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls.where((c) => c['method'] == 'ai.helper.set').single['helper'], 'agy');
     expect(find.text('Antigravity'), findsOneWidget);
+  });
+
+  testWidgets('Apps & AI: an unavailable shared helper is shown as unavailable, never Automatic', (tester) async {
+    calls.clear();
+    choice = 'codex';
+    addTearDown(() => choice = 'auto');
+    await mount(tester);
+    await tester.tap(find.byKey(const ValueKey('settings-section-apps')));
+    await tester.pumpAndSettle();
+    expect(find.text('Automatic · Claude Code'), findsNothing);
+    expect(find.text('Codex (Not available)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-helper-unavailable')), findsOneWidget);
+    expect(
+      find.text('Codex is not available. Start it or choose another helper in Maprisma Settings.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('ai-helper')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Automatic').last);
+    await tester.pumpAndSettle();
+    expect(calls.where((c) => c['method'] == 'ai.helper.set').single['helper'], 'auto');
+    expect(find.byKey(const ValueKey('ai-helper-unavailable')), findsNothing);
+    expect(find.text('Automatic · Claude Code'), findsOneWidget);
   });
 }

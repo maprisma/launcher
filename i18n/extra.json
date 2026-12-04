@@ -298,7 +298,8 @@
     "{0} uses its model server, only when you click Ask.": "{0} nutzt seinen Modellserver, nur wenn du auf Fragen klickst.",
     "Your question goes to {0}.": "Deine Frage geht an {0}.",
     "Your question goes to {0} and its model server at {1}.": "Deine Frage geht an {0} und seinen Modellserver unter {1}.",
-    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} kann deine Frage an andere Dienste weitergeben (zum Beispiel an ein Cloud-Modell); Maprisma Launcher kann das nicht prüfen."
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} kann deine Frage an andere Dienste weitergeben (zum Beispiel an ein Cloud-Modell); Maprisma Launcher kann das nicht prüfen.",
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} ist nicht verfügbar. Starte ihn oder wähle einen anderen Helfer in Maprisma Settings."
   },
   "es": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -599,7 +600,8 @@
     "{0} uses its model server, only when you click Ask.": "{0} usa su servidor de modelos, solo cuando pulsas Preguntar.",
     "Your question goes to {0}.": "Tu pregunta va a {0}.",
     "Your question goes to {0} and its model server at {1}.": "Tu pregunta va a {0} y a su servidor de modelos en {1}.",
-    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} puede pasar tu pregunta a otros servicios (por ejemplo, un modelo en la nube); Maprisma Launcher no puede comprobarlo."
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} puede pasar tu pregunta a otros servicios (por ejemplo, un modelo en la nube); Maprisma Launcher no puede comprobarlo.",
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} no está disponible. Inícialo o elige otro asistente en Maprisma Settings."
   },
   "fr": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -900,7 +902,8 @@
     "{0} uses its model server, only when you click Ask.": "{0} utilise son serveur de modèles, seulement quand vous cliquez sur Demander.",
     "Your question goes to {0}.": "Votre question va à {0}.",
     "Your question goes to {0} and its model server at {1}.": "Votre question va à {0} et à son serveur de modèles à l’adresse {1}.",
-    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} peut transmettre votre question à d’autres services (par exemple un modèle cloud) ; Maprisma Launcher ne peut pas le vérifier."
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} peut transmettre votre question à d’autres services (par exemple un modèle cloud) ; Maprisma Launcher ne peut pas le vérifier.",
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} n’est pas disponible. Lancez-le ou choisissez un autre assistant dans Maprisma Settings."
   },
   "it": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -1201,7 +1204,8 @@
     "{0} uses its model server, only when you click Ask.": "{0} usa il suo server di modelli, solo quando fai clic su Chiedi.",
     "Your question goes to {0}.": "La tua domanda va a {0}.",
     "Your question goes to {0} and its model server at {1}.": "La tua domanda va a {0} e al suo server di modelli su {1}.",
-    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} può passare la tua domanda ad altri servizi (per esempio un modello cloud); Maprisma Launcher non può verificarlo."
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} può passare la tua domanda ad altri servizi (per esempio un modello cloud); Maprisma Launcher non può verificarlo.",
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} non è disponibile. Avvialo o scegli un altro assistente in Maprisma Settings."
   },
   "nl": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -1502,7 +1506,8 @@
     "{0} uses its model server, only when you click Ask.": "{0} gebruikt zijn modelserver, alleen als je op Vragen klikt.",
     "Your question goes to {0}.": "Je vraag gaat naar {0}.",
     "Your question goes to {0} and its model server at {1}.": "Je vraag gaat naar {0} en zijn modelserver op {1}.",
-    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} kan je vraag doorgeven aan andere diensten (bijvoorbeeld een cloudmodel); Maprisma Launcher kan dat niet controleren."
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} kan je vraag doorgeven aan andere diensten (bijvoorbeeld een cloudmodel); Maprisma Launcher kan dat niet controleren.",
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} is niet beschikbaar. Start deze of kies een andere helper in Maprisma Settings."
   },
   "pl": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -1808,7 +1813,8 @@
     "{0} uses its model server, only when you click Ask.": "{0} używa swojego serwera modeli, tylko gdy klikniesz Zapytaj.",
     "Your question goes to {0}.": "Twoje pytanie trafia do {0}.",
     "Your question goes to {0} and its model server at {1}.": "Twoje pytanie trafia do {0} i jego serwera modeli pod adresem {1}.",
-    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} może przekazać Twoje pytanie innym usługom (na przykład modelowi w chmurze); Maprisma Launcher nie może tego sprawdzić."
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} może przekazać Twoje pytanie innym usługom (na przykład modelowi w chmurze); Maprisma Launcher nie może tego sprawdzić.",
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} jest niedostępny. Uruchom go lub wybierz innego pomocnika w Maprisma Settings."
   },
   "pt": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -2109,6 +2115,7 @@
     "{0} uses its model server, only when you click Ask.": "{0} usa o seu servidor de modelos, só quando clica em Perguntar.",
     "Your question goes to {0}.": "A sua pergunta vai para {0}.",
     "Your question goes to {0} and its model server at {1}.": "A sua pergunta vai para {0} e o seu servidor de modelos em {1}.",
-    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} pode passar a sua pergunta a outros serviços (por exemplo, um modelo na nuvem); o Maprisma Launcher não o pode verificar."
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} pode passar a sua pergunta a outros serviços (por exemplo, um modelo na nuvem); o Maprisma Launcher não o pode verificar.",
+    "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} não está disponível. Inicie-o ou escolha outro assistente em Maprisma Settings."
   }
 }

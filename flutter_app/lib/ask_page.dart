@@ -60,6 +60,10 @@ class _AskPageState extends State<AskPage> {
 
   /// The shared choice of all Maprisma apps: "auto" or a helper id.
   String choice = 'auto';
+
+  /// Display name of the chosen helper when it is not available (null when
+  /// `choice == 'auto'` or the chosen helper is installed).
+  String? missingHelper;
   bool asking = false;
   Map<String, dynamic>? result;
   String? error;
@@ -276,10 +280,12 @@ class _AskPageState extends State<AskPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           InkWell(
-            onTap: () {
-              request.text = text;
-              _ask();
-            },
+            onTap: _canAsk
+                ? () {
+                    request.text = text;
+                    _ask();
+                  }
+                : null,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
               child: ConstrainedBox(
@@ -290,6 +296,9 @@ class _AskPageState extends State<AskPage> {
                     text.replaceAll('\n', ' '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: _canAsk
+                        ? null
+                        : TextStyle(color: scheme.onSurface.withValues(alpha: 0.38)),
                   ),
                 ),
               ),
@@ -330,7 +339,22 @@ class _AskPageState extends State<AskPage> {
     ];
     choice = r['choice'] is String ? r['choice'] as String : 'auto';
     helper = r['chosen'] as String?;
+    final missing = r['missing'];
+    missingHelper = missing is String && missing.isNotEmpty
+        ? missing
+        : (choice != 'auto' && helper == null ? _nameForChoice(choice) : null);
   }
+
+  String _nameForChoice(String id) {
+    final entry = helpers.where((h) => h['command'] == id).firstOrNull;
+    if (entry?['name'] case final String name when name.isNotEmpty) return name;
+    return id;
+  }
+
+  bool get _canAsk => helper != null && chosen != null;
+
+  String? get _unavailableName =>
+      choice != 'auto' && !_canAsk ? (missingHelper ?? _nameForChoice(choice)) : null;
 
   /// A new choice goes to the shared file (Maprisma Settings › AI and every
   /// Maprisma app use the same one).
@@ -347,11 +371,11 @@ class _AskPageState extends State<AskPage> {
     }
   }
 
-  /// The drop-down's value: the shared choice, or Automatic when the chosen
-  /// helper is not installed here.
-  String get _shownChoice => helpers.any(
-        (h) => h['installed'] == true && h['command'] == choice,
-      )
+  /// The drop-down's value: always the shared choice (including when that
+  /// helper is unavailable, never silently claiming Automatic).
+  String get _shownChoice =>
+      _unavailableName != null ||
+          helpers.any((h) => h['installed'] == true && h['command'] == choice)
       ? choice
       : 'auto';
 
@@ -397,7 +421,7 @@ class _AskPageState extends State<AskPage> {
 
   Future<void> _ask({String? answer}) async {
     final text = answer == null ? request.text.trim() : (lastRequest ?? '');
-    if (text.isEmpty || helper == null || asking) return;
+    if (text.isEmpty || !_canAsk || asking) return;
     setState(() {
       asking = true;
       error = null;
@@ -425,6 +449,8 @@ class _AskPageState extends State<AskPage> {
           () => error = e.code == 'helper_failed'
               // Why, when the core knows (e.g. "Ollama is not running.").
               ? [tr('The helper did not answer.'), ?_why(e.reason)].join(' ')
+              : e.code == 'no_helper' && _why(e.reason) != null
+              ? _why(e.reason)!
               : e.code == 'github_off'
               ? tr('GitHub is switched off as an app source. Switch it on in Settings › App sources.')
               : trf('That did not work ({0}).', [e.code]),
@@ -498,20 +524,22 @@ class _AskPageState extends State<AskPage> {
             ActionChip(
               avatar: const Icon(Icons.list, size: 16),
               label: Text(tr('List all shortcuts')),
-              onPressed: () {
-                request.text = tr('List the shortcuts of all apps');
-                _ask();
-              },
+              onPressed: _canAsk
+                  ? () {
+                      request.text = tr('List the shortcuts of all apps');
+                      _ask();
+                    }
+                  : null,
             ),
             ActionChip(
               avatar: const Icon(Icons.remove_circle_outline, size: 16),
               label: Text(tr('Remove a shortcut…')),
-              onPressed: () => _start(tr('Remove the shortcut of ')),
+              onPressed: _canAsk ? () => _start(tr('Remove the shortcut of ')) : null,
             ),
             ActionChip(
               avatar: const Icon(Icons.add_circle_outline, size: 16),
               label: Text(tr('Add a shortcut…')),
-              onPressed: () => _start(tr('Add a shortcut for ')),
+              onPressed: _canAsk ? () => _start(tr('Add a shortcut for ')) : null,
             ),
           ],
         ),
@@ -736,12 +764,17 @@ class _AskPageState extends State<AskPage> {
                       value: _shownChoice,
                       underline: const SizedBox.shrink(),
                       items: [
+                        if (_unavailableName != null)
+                          DropdownMenuItem(
+                            value: choice,
+                            child: Text('$_unavailableName (${tr('Not available')})'),
+                          ),
                         DropdownMenuItem(
                           value: 'auto',
                           child: Text(
-                            chosen == null
-                                ? tr('Automatic')
-                                : '${tr('Automatic')} · ${helperLabel(chosen!)}',
+                            choice == 'auto' && chosen != null
+                                ? '${tr('Automatic')} · ${helperLabel(chosen!)}'
+                                : tr('Automatic'),
                           ),
                         ),
                         for (final h in helpers.where(
@@ -758,23 +791,24 @@ class _AskPageState extends State<AskPage> {
                       ],
                       onChanged: asking
                           ? null
-                          : (v) => v == null ? null : _choose(v),
+                          : (v) => v == null || v == choice ? null : _choose(v),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
-                      // Cut to one line here; the whole text in the tooltip.
-                      child: Tooltip(
-                        message: _helperHint(chosen),
-                        child: Text(
-                          '${_helperHint(chosen)} ${tr('Enter asks, Ctrl+Enter: new line.')}',
-                          key: const ValueKey('ask-helper-hint'),
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                    if (chosen != null)
+                      Expanded(
+                        // Cut to one line here; the whole text in the tooltip.
+                        child: Tooltip(
+                          message: _helperHint(chosen),
+                          child: Text(
+                            '${_helperHint(chosen)} ${tr('Enter asks, Ctrl+Enter: new line.')}',
+                            key: const ValueKey('ask-helper-hint'),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -789,6 +823,23 @@ class _AskPageState extends State<AskPage> {
                       key: const ValueKey('ask-helper-destination'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              if (_unavailableName != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      trf(
+                        '{0} is not available. Start it or choose another helper in Maprisma Settings.',
+                        [_unavailableName!],
+                      ),
+                      key: const ValueKey('ask-helper-unavailable'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.error,
                       ),
                     ),
                   ),
@@ -848,13 +899,13 @@ class _AskPageState extends State<AskPage> {
                                 ),
                                 IconButton(
                                   tooltip: tr('Ask'),
-                                  onPressed: () => _ask(),
-                                  icon: Icon(Icons.send, color: scheme.primary),
+                                  onPressed: _canAsk ? () => _ask() : null,
+                                  icon: Icon(Icons.send, color: _canAsk ? scheme.primary : null),
                                 ),
                               ],
                             ),
                     ),
-                    onSubmitted: (_) => _ask(),
+                    onSubmitted: _canAsk ? (_) => _ask() : null,
                   ),
                 ),
               ),
@@ -1369,7 +1420,7 @@ class _AskPageState extends State<AskPage> {
               for (final choice in (r['choices'] as List? ?? const []))
                 ActionChip(
                   label: Text('$choice'),
-                  onPressed: () => _ask(answer: '$choice'),
+                  onPressed: _canAsk ? () => _ask(answer: '$choice') : null,
                 ),
             ],
           ),

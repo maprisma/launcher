@@ -515,6 +515,7 @@
  "{0} is a web app installed in {1}, so only {1} can uninstall it: open the app and choose ⋮ → Uninstall, or right-click it on {2} and choose Remove.": "{0} é um app web instalado no {1}, então só o {1} pode desinstalá-lo: abra o app e escolha ⋮ → Desinstalar, ou clique com o botão direito nele em {2} e escolha Remover.",
  "{0} is in the trash.": "{0} está no lixo.",
  "{0} is installed.": "{0} está instalado.",
+ "{0} is not available. Start it or choose another helper in Maprisma Settings.": "{0} não está disponível. Inicie-o ou escolha outro assistente em Maprisma Settings.",
  "{0} is one of your default apps.": "{0} é uma das suas apps padrão.",
  "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} pode passar a sua pergunta a outros serviços (por exemplo, um modelo na nuvem); o Maprisma Launcher não o pode verificar.",
  "{0} of {1} apps": "{0} de {1} apps",

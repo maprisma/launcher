@@ -229,20 +229,26 @@ echo "the answer"
           reason: 'no temporary file left');
     });
 
-    test('resolve: the chosen one when installed, else the first ready, else the first installed', () {
+    test('resolve: auto picks the first ready/installed; an explicit choice fails closed when missing', () {
       final states = <Map<String, dynamic>>[
-        {'command': 'claude', 'installed': true, 'signed_in': false},
-        {'command': 'codex', 'installed': false, 'signed_in': false},
-        {'command': 'cursor-agent', 'installed': true, 'signed_in': true},
-        {'command': 'pi:l/m', 'installed': true, 'signed_in': true, 'model_server': true},
+        {'command': 'claude', 'name': 'Claude Code', 'installed': true, 'signed_in': false},
+        {'command': 'codex', 'name': 'Codex', 'installed': false, 'signed_in': false},
+        {'command': 'cursor-agent', 'name': 'Cursor CLI', 'installed': true, 'signed_in': true},
+        {'command': 'pi:l/m', 'name': 'pi · m', 'installed': true, 'signed_in': true, 'model_server': true},
       ];
       expect(resolveAiChoice('auto', states), 'cursor-agent');
       expect(resolveAiChoice('claude', states), 'claude');
       expect(resolveAiChoice('pi:l/m', states), 'pi:l/m');
-      expect(resolveAiChoice('codex', states), 'cursor-agent', reason: 'not installed: auto');
-      expect(resolveAiChoice('nobody', states), 'cursor-agent');
+      expect(resolveAiChoice('codex', states), isNull, reason: 'not installed: fail closed, never auto');
+      expect(resolveAiChoice('nobody', states), isNull, reason: 'unknown/missing: fail closed');
       expect(resolveAiChoice('auto', [states[0]]), 'claude');
       expect(resolveAiChoice('auto', [states[1]]), isNull);
+
+      expect(unavailableAiChoice('auto', states), isNull);
+      expect(unavailableAiChoice('claude', states), isNull);
+      expect(unavailableAiChoice('codex', states), 'Codex');
+      expect(unavailableAiChoice('grok', states, knownNames: {'grok': 'Grok'}), 'Grok');
+      expect(unavailableAiChoice('nobody', states), 'nobody');
     });
 
     test('routes: ask.helpers shows the shared choice, ai.helper.set writes it', () async {
@@ -275,11 +281,16 @@ echo "the answer"
       r = (await call('ai.helper.set', {'helper': 'cursor-agent'}))['result'] as Map;
       expect(r['choice'], 'cursor-agent');
       expect(r['chosen'], 'cursor-agent');
-      // Another app picked something this PC doesn't have: auto, file unchanged.
+      // Another app picked something this PC doesn't have: fails closed, file unchanged.
       w.writeFile(w.shared, '{"helper": "grok"}');
       r = (await call('ask.helpers'))['result'] as Map;
       expect(r['choice'], 'grok');
-      expect(r['chosen'], 'cursor-agent');
+      expect(r['chosen'], isNull);
+      expect(r['missing'], 'Grok');
+      // ask.run refuses and names the missing helper without substituting another.
+      final refused = await call('ask.run', {'request': 'which apps are hidden?'});
+      expect(refused['error']['code'], 'no_helper');
+      expect('${refused['error']['message']}', contains('Grok is not available.'));
       expect((await call('ai.helper.set', {'helper': '-bad'}))['error']['code'], 'bad_params');
       expect((await call('ai.helper.set', {'helper': 3}))['error']['code'], 'bad_params');
       expect(jsonDecode(File(w.shared).readAsStringSync()), {'helper': 'grok'});

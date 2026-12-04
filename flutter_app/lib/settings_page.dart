@@ -84,27 +84,80 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  /// Automatic first, then every installed helper; Automatic names the one it means now.
+  /// Automatic first, then every installed helper; Automatic names the one it
+  /// means now. An unavailable shared choice stays visible instead of claiming
+  /// Automatic.
   Widget _helperChoice() {
+    final all = ai!['helpers'] as List;
     final installed = [
-      for (final h in ai!['helpers'] as List)
+      for (final h in all)
         if (h is Map && h['installed'] == true && h['command'] is String) h,
     ];
-    if (installed.isEmpty) return Text(tr('Not installed'), key: const ValueKey('ai-helper-none'));
+    final choice = ai!['choice'] is String ? ai!['choice'] as String : 'auto';
+    String missingName() {
+      if (ai!['missing'] case final String name when name.isNotEmpty) return name;
+      for (final h in all) {
+        if (h is Map &&
+            h['command'] == choice &&
+            h['name'] is String &&
+            (h['name'] as String).isNotEmpty) {
+          return h['name'] as String;
+        }
+      }
+      return choice;
+    }
+
+    final missing = choice != 'auto' && !installed.any((h) => h['command'] == choice)
+        ? missingName()
+        : null;
+    if (installed.isEmpty) {
+      return Text(
+        missing != null ? '$missing (${tr('Not available')})' : tr('Not installed'),
+        key: const ValueKey('ai-helper-none'),
+      );
+    }
     String label(Map h) =>
         '${h['name']}${h['verified'] == false ? tr(' (untested)') : ''}${h['signed_in'] == true ? '' : ' (${tr('needs sign-in')})'}';
-    final choice = ai!['choice'];
-    final now = installed.where((h) => h['command'] == ai!['chosen']).firstOrNull;
-    return KeyedSubtree(
+    final now = choice == 'auto'
+        ? installed.where((h) => h['command'] == ai!['chosen']).firstOrNull
+        : null;
+    final dropdown = KeyedSubtree(
       key: const ValueKey('ai-helper'),
       child: _dropdown<String>(
-        installed.any((h) => h['command'] == choice) ? choice as String : 'auto',
+        missing != null
+            ? choice
+            : (installed.any((h) => h['command'] == choice) ? choice : 'auto'),
         [
+          if (missing != null) (choice, '$missing (${tr('Not available')})'),
           ('auto', now == null ? tr('Automatic') : '${tr('Automatic')} · ${label(now)}'),
           for (final h in installed) (h['command'] as String, label(h)),
         ],
-        _setHelper,
+        (v) {
+          if (v != choice) _setHelper(v);
+        },
       ),
+    );
+    if (missing == null) return dropdown;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        dropdown,
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            trf(
+              '{0} is not available. Start it or choose another helper in Maprisma Settings.',
+              [missing],
+            ),
+            key: const ValueKey('ai-helper-unavailable'),
+            textAlign: TextAlign.right,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

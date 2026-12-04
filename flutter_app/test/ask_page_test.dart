@@ -14,7 +14,7 @@ void main() {
   var helpersReady = true;
   var sharedChoice = 'auto';
   List<String>? savedPrompts;
-  // As the core: the shared choice when installed, else the first ready one.
+  // As the core: auto picks the first ready one; an explicit choice fails closed when missing.
   Map<String, dynamic> helperState() {
     final helpers = [
       {'command': 'claude', 'name': 'Claude Code', 'installed': helpersReady, 'signed_in': helpersReady, 'verified': true},
@@ -26,10 +26,17 @@ void main() {
         {'command': 'pi:ollama/qwen3:8b', 'name': 'pi · qwen3:8b', 'installed': true, 'signed_in': true, 'model_server': true, 'address': '127.0.0.1:11434', 'verified': true},
     ];
     final installed = [for (final h in helpers) if (h['installed'] == true) h['command']];
+    final chosen = sharedChoice == 'auto'
+        ? installed.firstOrNull
+        : (installed.contains(sharedChoice) ? sharedChoice : null);
     return {
       'helpers': helpers,
       'choice': sharedChoice,
-      'chosen': installed.contains(sharedChoice) ? sharedChoice : installed.firstOrNull,
+      'chosen': chosen,
+      if (sharedChoice != 'auto' && chosen == null)
+        'missing': sharedChoice == 'grok'
+            ? 'Grok'
+            : helpers.where((h) => h['command'] == sharedChoice).firstOrNull?['name'] ?? sharedChoice,
     };
   }
 
@@ -646,12 +653,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(asked.where((a) => a['method'] == 'ask.run').last['helper'], 'gemini');
 
-    // Chosen elsewhere (Maprisma Settings › AI), not installed here: Automatic is shown, the file stays.
+    // Chosen elsewhere (Maprisma Settings › AI), not installed here: fails closed, file stays.
+    asked.clear();
     sharedChoice = 'grok';
     await tester.pumpWidget(MaterialApp(home: AskPage(key: UniqueKey(), core: fake, apps: apps, actions: actions())));
     await tester.pumpAndSettle();
-    expect(find.text('Automatic · Claude Code'), findsOneWidget);
+    expect(find.text('Automatic · Claude Code'), findsNothing);
+    expect(find.text('Grok (Not available)'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('ask-helper-unavailable')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Grok is not available. Start it or choose another helper in Maprisma Settings.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('ask-helper-destination')), findsNothing);
+    expect(find.byKey(const ValueKey('ask-helper-hint')), findsNothing);
     expect(sharedChoice, 'grok');
+
+    // Ask button, Enter, suggestion chips and shortcut chips are all disabled.
+    IconButton askButton() => tester.widget<IconButton>(
+      find.ancestor(of: find.byTooltip('Ask'), matching: find.byType(IconButton)),
+    );
+    expect(askButton().onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'Suggest a photo app');
+    await tester.tap(find.byTooltip('Ask'));
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.tap(find.text('Suggest a photo editor'));
+    await tester.tap(find.text('List all shortcuts'));
+    await tester.pumpAndSettle();
+    expect(asked.where((a) => a['method'] == 'ask.run'), isEmpty);
+
+    // Switching to an installed helper re-enables Ask cleanly.
+    await tester.tap(find.byKey(const ValueKey('ask-helper')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Claude Code').last);
+    await tester.pumpAndSettle();
+    expect(sharedChoice, 'claude');
+    expect(find.byKey(const ValueKey('ask-helper-unavailable')), findsNothing);
+    expect(find.byKey(const ValueKey('ask-helper-destination')), findsOneWidget);
+    expect(askButton().onPressed, isNotNull);
   });
 
   group('mic button (fake maprisma-voice)', () {
