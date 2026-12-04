@@ -303,9 +303,11 @@ fi
       // pi's default (Qwen, local) once, as "pi"; the other local chat model on its own.
       expect([for (final h in pis) h['command']], ['pi', 'pi:llama-local/gemma-4-12B-it-QAT-Q4_0']);
       expect(pis.first['name'], 'pi · Qwen3.8-27B-Q4_K_M');
-      // pi is an AI agent: with a model server it is never "local" (the server may be Ollama).
+      // pi is an AI agent: with a model server no locality claim, only the server's address.
       expect(pis.every((h) => h['local'] == null && h['model_server'] == true && h['signed_in'] == true), isTrue);
-      expect('${pis.last['note']}', contains('does not promise that it stays on this PC'));
+      expect(pis.last['address'], '127.0.0.1:${server.port}');
+      expect(pis.first['address'], '127.0.0.1:${server.port}');
+      expect('${pis.last['note']}', isNot(contains('this PC')));
 
       final r = await call('ask.run', {'request': 'which apps are hidden?', 'helper': 'pi:llama-local/gemma-4-12B-it-QAT-Q4_0'});
       expect(r['result'], {'action': 'list_hidden', 'apps': [], 'proposals': {}}, reason: '$r');
@@ -356,6 +358,7 @@ printf '%s\n' "$@" > "$HOME/hermes-argv.txt"; cat > "$HOME/hermes-stdin.txt"; ec
       expect(byCommand['hermes'], containsPair('name', 'Hermes · qwen3.8-27b-q4_k_m:latest'));
       expect(byCommand['hermes'], containsPair('model_server', true));
       expect(byCommand['hermes'], isNot(contains('local')));
+      expect(byCommand['hermes'], containsPair('address', '127.0.0.1:${server.port}'));
 
       final r1 = await call('ask.run', {'request': 'which apps are hidden?', 'helper': 'pi:deepseek/deepseek-chat'});
       expect(r1['error'], isNull, reason: '$r1');

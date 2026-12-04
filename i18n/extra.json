@@ -208,7 +208,6 @@
     "Review AppImage update": "AppImage-Update prüfen",
     "Rounded ({0} px)": "Abgerundet ({0} px)",
     "Running… type here when it asks (e.g. your password).": "Läuft… tippe hier, wenn gefragt wird (z. B. dein Passwort).",
-    "{0} asks a model server only when you click Ask. Ollama can forward a question to a cloud model, so Maprisma Launcher does not promise that it stays on this PC.": "{0} fragt einen Modellserver, nur wenn du auf Fragen klickst. Ollama kann eine Frage an ein Cloud-Modell weiterleiten, daher verspricht Maprisma Launcher nicht, dass sie auf diesem PC bleibt.",
     "SETTINGS": "EINSTELLUNGEN",
     "SHA-256 (GitHub release)": "SHA-256 (GitHub-Veröffentlichung)",
     "Saved as {0}": "Gespeichert als {0}",
@@ -295,7 +294,11 @@
     "{0} — your custom shortcut “{1}”; click to rebind": "{0} — dein eigenes Kürzel „{1}“; klicken zum Neubelegen",
     "{0} — {2}'s “{1}”; click to rebind": "{0} — {2}-Standard „{1}“; klicken zum Neubelegen",
     "{0}'s keyboard settings were not found, so shortcuts cannot be set here.": "Die Tastatureinstellungen von {0} wurden nicht gefunden, daher lassen sich hier keine Kürzel setzen.",
-    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "{1}-Standard „{0}“. Zuweisen schaltet ihn aus, solange dieses Kürzel existiert; Entfernen des Kürzels bringt ihn zurück."
+    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "{1}-Standard „{0}“. Zuweisen schaltet ihn aus, solange dieses Kürzel existiert; Entfernen des Kürzels bringt ihn zurück.",
+    "{0} uses its model server, only when you click Ask.": "{0} nutzt seinen Modellserver, nur wenn du auf Fragen klickst.",
+    "Your question goes to {0}.": "Deine Frage geht an {0}.",
+    "Your question goes to {0} and its model server at {1}.": "Deine Frage geht an {0} und seinen Modellserver unter {1}.",
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} kann deine Frage an andere Dienste weitergeben (zum Beispiel an ein Cloud-Modell); Maprisma Launcher kann das nicht prüfen."
   },
   "es": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -506,7 +509,6 @@
     "Review AppImage update": "Revisar actualización de AppImage",
     "Rounded ({0} px)": "Redondeadas ({0} px)",
     "Running… type here when it asks (e.g. your password).": "En curso… escribe aquí cuando te lo pida (p. ej. tu contraseña).",
-    "{0} asks a model server only when you click Ask. Ollama can forward a question to a cloud model, so Maprisma Launcher does not promise that it stays on this PC.": "{0} pregunta a un servidor de modelos, solo cuando pulsas Preguntar. Ollama puede reenviar una pregunta a un modelo en la nube, así que Maprisma Launcher no promete que se quede en este PC.",
     "SETTINGS": "AJUSTES",
     "SHA-256 (GitHub release)": "SHA-256 (versión de GitHub)",
     "Saved as {0}": "Guardada como {0}",
@@ -593,7 +595,11 @@
     "{0} — your custom shortcut “{1}”; click to rebind": "{0} — tu atajo personalizado «{1}»; haz clic para reasignar",
     "{0} — {2}'s “{1}”; click to rebind": "{0} — predeterminado de {2} «{1}»; haz clic para reasignar",
     "{0}'s keyboard settings were not found, so shortcuts cannot be set here.": "No se encontró la configuración de teclado de {0}, así que aquí no se pueden definir atajos.",
-    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "Predeterminado de {1} «{0}». Al asignarla se desactiva mientras exista este atajo; quitar el atajo lo recupera."
+    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "Predeterminado de {1} «{0}». Al asignarla se desactiva mientras exista este atajo; quitar el atajo lo recupera.",
+    "{0} uses its model server, only when you click Ask.": "{0} usa su servidor de modelos, solo cuando pulsas Preguntar.",
+    "Your question goes to {0}.": "Tu pregunta va a {0}.",
+    "Your question goes to {0} and its model server at {1}.": "Tu pregunta va a {0} y a su servidor de modelos en {1}.",
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} puede pasar tu pregunta a otros servicios (por ejemplo, un modelo en la nube); Maprisma Launcher no puede comprobarlo."
   },
   "fr": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -804,7 +810,6 @@
     "Review AppImage update": "Vérifier la mise à jour AppImage",
     "Rounded ({0} px)": "Arrondis ({0} px)",
     "Running… type here when it asks (e.g. your password).": "En cours… tapez ici quand il le demande (p. ex. votre mot de passe).",
-    "{0} asks a model server only when you click Ask. Ollama can forward a question to a cloud model, so Maprisma Launcher does not promise that it stays on this PC.": "{0} interroge un serveur de modèles, seulement quand vous cliquez sur Demander. Ollama peut transmettre une question à un modèle cloud, donc Maprisma Launcher ne promet pas qu’elle reste sur ce PC.",
     "SETTINGS": "RÉGLAGES",
     "SHA-256 (GitHub release)": "SHA-256 (version GitHub)",
     "Saved as {0}": "Enregistrée sous {0}",
@@ -891,7 +896,11 @@
     "{0} — your custom shortcut “{1}”; click to rebind": "{0} — votre raccourci personnalisé « {1} » ; cliquez pour réattribuer",
     "{0} — {2}'s “{1}”; click to rebind": "{0} — défaut {2} « {1} » ; cliquez pour réattribuer",
     "{0}'s keyboard settings were not found, so shortcuts cannot be set here.": "Les réglages clavier de {0} sont introuvables : impossible de définir des raccourcis ici.",
-    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "Défaut {1} « {0} ». L’attribution le désactive tant que ce raccourci existe ; retirer le raccourci le rétablit."
+    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "Défaut {1} « {0} ». L’attribution le désactive tant que ce raccourci existe ; retirer le raccourci le rétablit.",
+    "{0} uses its model server, only when you click Ask.": "{0} utilise son serveur de modèles, seulement quand vous cliquez sur Demander.",
+    "Your question goes to {0}.": "Votre question va à {0}.",
+    "Your question goes to {0} and its model server at {1}.": "Votre question va à {0} et à son serveur de modèles à l’adresse {1}.",
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} peut transmettre votre question à d’autres services (par exemple un modèle cloud) ; Maprisma Launcher ne peut pas le vérifier."
   },
   "it": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -1102,7 +1111,6 @@
     "Review AppImage update": "Esamina aggiornamento AppImage",
     "Rounded ({0} px)": "Arrotondati ({0} px)",
     "Running… type here when it asks (e.g. your password).": "In corso… scrivi qui quando lo chiede (es. la password).",
-    "{0} asks a model server only when you click Ask. Ollama can forward a question to a cloud model, so Maprisma Launcher does not promise that it stays on this PC.": "{0} interroga un server di modelli, solo quando fai clic su Chiedi. Ollama può inoltrare una domanda a un modello cloud, quindi Maprisma Launcher non promette che resti su questo PC.",
     "SETTINGS": "IMPOSTAZIONI",
     "SHA-256 (GitHub release)": "SHA-256 (release GitHub)",
     "Saved as {0}": "Salvato come {0}",
@@ -1189,7 +1197,11 @@
     "{0} — your custom shortcut “{1}”; click to rebind": "{0} — la tua scorciatoia personalizzata «{1}»; fai clic per riassegnare",
     "{0} — {2}'s “{1}”; click to rebind": "{0} — predefinita di {2} «{1}»; fai clic per riassegnare",
     "{0}'s keyboard settings were not found, so shortcuts cannot be set here.": "Le impostazioni della tastiera di {0} non sono state trovate, quindi qui non si possono impostare scorciatoie.",
-    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "Predefinita di {1} «{0}». Assegnando la disattivi finché esiste questa scorciatoia; rimuovendo la scorciatoia torna attiva."
+    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "Predefinita di {1} «{0}». Assegnando la disattivi finché esiste questa scorciatoia; rimuovendo la scorciatoia torna attiva.",
+    "{0} uses its model server, only when you click Ask.": "{0} usa il suo server di modelli, solo quando fai clic su Chiedi.",
+    "Your question goes to {0}.": "La tua domanda va a {0}.",
+    "Your question goes to {0} and its model server at {1}.": "La tua domanda va a {0} e al suo server di modelli su {1}.",
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} può passare la tua domanda ad altri servizi (per esempio un modello cloud); Maprisma Launcher non può verificarlo."
   },
   "nl": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -1400,7 +1412,6 @@
     "Review AppImage update": "AppImage-update controleren",
     "Rounded ({0} px)": "Afgerond ({0} px)",
     "Running… type here when it asks (e.g. your password).": "Bezig… typ hier als erom gevraagd wordt (bijv. je wachtwoord).",
-    "{0} asks a model server only when you click Ask. Ollama can forward a question to a cloud model, so Maprisma Launcher does not promise that it stays on this PC.": "{0} vraagt een modelserver, alleen als je op Vragen klikt. Ollama kan een vraag doorsturen naar een cloudmodel, dus Maprisma Launcher belooft niet dat die op deze pc blijft.",
     "SETTINGS": "INSTELLINGEN",
     "SHA-256 (GitHub release)": "SHA-256 (GitHub-uitgave)",
     "Saved as {0}": "Bewaard als {0}",
@@ -1487,7 +1498,11 @@
     "{0} — your custom shortcut “{1}”; click to rebind": "{0} — je eigen sneltoets ‘{1}’; klik om opnieuw toe te wijzen",
     "{0} — {2}'s “{1}”; click to rebind": "{0} — {2}-standaard ‘{1}’; klik om opnieuw toe te wijzen",
     "{0}'s keyboard settings were not found, so shortcuts cannot be set here.": "De toetsenbordinstellingen van {0} zijn niet gevonden, dus hier kunnen geen sneltoetsen worden ingesteld.",
-    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "{1}-standaard ‘{0}’. Toewijzen zet hem uit zolang deze sneltoets bestaat; de sneltoets verwijderen brengt hem terug."
+    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "{1}-standaard ‘{0}’. Toewijzen zet hem uit zolang deze sneltoets bestaat; de sneltoets verwijderen brengt hem terug.",
+    "{0} uses its model server, only when you click Ask.": "{0} gebruikt zijn modelserver, alleen als je op Vragen klikt.",
+    "Your question goes to {0}.": "Je vraag gaat naar {0}.",
+    "Your question goes to {0} and its model server at {1}.": "Je vraag gaat naar {0} en zijn modelserver op {1}.",
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} kan je vraag doorgeven aan andere diensten (bijvoorbeeld een cloudmodel); Maprisma Launcher kan dat niet controleren."
   },
   "pl": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -1703,7 +1718,6 @@
     "Review AppImage update": "Sprawdź aktualizację AppImage",
     "Rounded ({0} px)": "Zaokrąglone ({0} px)",
     "Running… type here when it asks (e.g. your password).": "Trwa… wpisz tutaj, gdy zostaniesz poproszony (np. hasło).",
-    "{0} asks a model server only when you click Ask. Ollama can forward a question to a cloud model, so Maprisma Launcher does not promise that it stays on this PC.": "{0} pyta serwer modeli, tylko gdy klikniesz Zapytaj. Ollama może przekazać pytanie do modelu w chmurze, więc Maprisma Launcher nie obiecuje, że pozostanie ono na tym komputerze.",
     "SETTINGS": "USTAWIENIA",
     "SHA-256 (GitHub release)": "SHA-256 (wydanie GitHub)",
     "Saved as {0}": "Zapisano jako {0}",
@@ -1790,7 +1804,11 @@
     "{0} — your custom shortcut “{1}”; click to rebind": "{0} — twój własny skrót „{1}”; kliknij, aby przypisać na nowo",
     "{0} — {2}'s “{1}”; click to rebind": "{0} — domyślny {2} „{1}”; kliknij, aby przypisać na nowo",
     "{0}'s keyboard settings were not found, so shortcuts cannot be set here.": "Nie znaleziono ustawień klawiatury {0}, więc nie można tu ustawić skrótów.",
-    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "Domyślny {1} „{0}”. Przypisanie wyłącza go, dopóki istnieje ten skrót; usunięcie skrótu go przywraca."
+    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "Domyślny {1} „{0}”. Przypisanie wyłącza go, dopóki istnieje ten skrót; usunięcie skrótu go przywraca.",
+    "{0} uses its model server, only when you click Ask.": "{0} używa swojego serwera modeli, tylko gdy klikniesz Zapytaj.",
+    "Your question goes to {0}.": "Twoje pytanie trafia do {0}.",
+    "Your question goes to {0} and its model server at {1}.": "Twoje pytanie trafia do {0} i jego serwera modeli pod adresem {1}.",
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} może przekazać Twoje pytanie innym usługom (na przykład modelowi w chmurze); Maprisma Launcher nie może tego sprawdzić."
   },
   "pt": {
     "\u0004Do you want to uninstall {0} app?": [
@@ -2001,7 +2019,6 @@
     "Review AppImage update": "Revisar atualização do AppImage",
     "Rounded ({0} px)": "Arredondados ({0} px)",
     "Running… type here when it asks (e.g. your password).": "A decorrer… escreva aqui quando pedir (p. ex. a sua palavra-passe).",
-    "{0} asks a model server only when you click Ask. Ollama can forward a question to a cloud model, so Maprisma Launcher does not promise that it stays on this PC.": "{0} pergunta a um servidor de modelos, só quando clica em Perguntar. O Ollama pode reencaminhar uma pergunta para um modelo na nuvem, por isso o Maprisma Launcher não promete que ela fica neste PC.",
     "SETTINGS": "CONFIGURAÇÕES",
     "SHA-256 (GitHub release)": "SHA-256 (lançamento no GitHub)",
     "Saved as {0}": "Guardada como {0}",
@@ -2088,6 +2105,10 @@
     "{0} — your custom shortcut “{1}”; click to rebind": "{0} — seu atalho personalizado “{1}”; clique para reatribuir",
     "{0} — {2}'s “{1}”; click to rebind": "{0} — padrão do {2} “{1}”; clique para reatribuir",
     "{0}'s keyboard settings were not found, so shortcuts cannot be set here.": "As configurações de teclado do {0} não foram encontradas, então não é possível definir atalhos aqui.",
-    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "Padrão do {1} “{0}”. Atribuir o desliga enquanto este atalho existir; remover o atalho o traz de volta."
+    "{1}'s “{0}”. Assigning turns it off while this shortcut exists; removing the shortcut brings it back.": "Padrão do {1} “{0}”. Atribuir o desliga enquanto este atalho existir; remover o atalho o traz de volta.",
+    "{0} uses its model server, only when you click Ask.": "{0} usa o seu servidor de modelos, só quando clica em Perguntar.",
+    "Your question goes to {0}.": "A sua pergunta vai para {0}.",
+    "Your question goes to {0} and its model server at {1}.": "A sua pergunta vai para {0} e o seu servidor de modelos em {1}.",
+    "{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.": "{0} pode passar a sua pergunta a outros serviços (por exemplo, um modelo na nuvem); o Maprisma Launcher não o pode verificar."
   }
 }

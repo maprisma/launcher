@@ -23,7 +23,7 @@ void main() {
         {'command': 'gemini', 'name': 'Gemini CLI', 'installed': true, 'signed_in': true, 'catalog': true, 'verified': false},
       // pi with a model server (maybe Ollama): listed only when chosen, as an agent.
       if (sharedChoice == 'pi:ollama/qwen3:8b')
-        {'command': 'pi:ollama/qwen3:8b', 'name': 'pi · qwen3:8b', 'installed': true, 'signed_in': true, 'model_server': true, 'verified': true},
+        {'command': 'pi:ollama/qwen3:8b', 'name': 'pi · qwen3:8b', 'installed': true, 'signed_in': true, 'model_server': true, 'address': '127.0.0.1:11434', 'verified': true},
     ];
     final installed = [for (final h in helpers) if (h['installed'] == true) h['command']];
     return {
@@ -563,16 +563,23 @@ void main() {
     expect(find.text('The helper did not answer. Ollama is not running.'), findsOneWidget);
   });
 
-  testWidgets('pi with a model server: never "on this PC"; the hint says Ollama may forward it', (tester) async {
-    sharedChoice = 'pi:ollama/qwen3:8b';
-    addTearDown(() => sharedChoice = 'auto');
+  testWidgets('every helper: where the question goes and that it may go further, always shown', (tester) async {
     await tester.pumpWidget(MaterialApp(home: AskPage(core: fake, apps: apps, actions: actions())));
     await tester.pumpAndSettle();
-    final hint = tester.widget<Text>(find.byKey(const ValueKey('ask-helper-hint'))).data!;
-    expect(hint, startsWith('pi · qwen3:8b asks a model server only when you click Ask. Ollama can forward a question'));
-    expect(hint, contains('does not promise that it stays on this PC'));
+    String note() => tester.widget<Text>(find.byKey(const ValueKey('ask-helper-destination'))).data!;
+    expect(note(), 'Your question goes to Claude Code. Claude Code may pass your question on to other services '
+        '(for example a cloud model); Maprisma Launcher cannot check this.');
+
+    sharedChoice = 'pi:ollama/qwen3:8b';
+    addTearDown(() => sharedChoice = 'auto');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(MaterialApp(home: AskPage(core: fake, apps: apps, actions: actions())));
+    await tester.pumpAndSettle();
+    expect(note(), startsWith('Your question goes to pi · qwen3:8b and its model server at 127.0.0.1:11434. '));
+    expect(note(), endsWith('Maprisma Launcher cannot check this.'));
     expect(find.byIcon(Icons.computer), findsNothing);
-    expect(find.textContaining('nothing leaves the computer'), findsNothing);
+    expect(find.textContaining('this PC'), findsNothing);
+    expect(find.textContaining('nothing leaves'), findsNothing);
   });
 
   testWidgets('shortcuts: the hint card lists them as cards; ✕ removes; Add shows the card with the proposed key', (tester) async {

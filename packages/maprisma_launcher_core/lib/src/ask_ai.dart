@@ -253,8 +253,8 @@ Future<List<({String provider, String model})>?> piListedModels(Session session)
 }
 
 /// Model servers pi is connected to (~/.pi/agent/models.json): providers on a loopback
-/// address and their chat models, run with pi `--offline`. pi stays an AI agent and the
-/// server may be Ollama, so none of them is "local".
+/// address and their chat models, run with pi `--offline`. pi stays an AI agent and any
+/// server may pass a question on, so nothing promises that a question stays on this PC.
 /// Speech, embedding and tokenizer models are left out (Maprisma's notChat).
 final _notChat = RegExp(
   r'tts|whisper|embed|rerank|tokenizer|mmproj|clip|vae|diffusion|flux|sdxl|stable-?diffusion|speech|asr|vision-encoder',
@@ -263,6 +263,9 @@ final _notChat = RegExp(
 final _piName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$');
 
 typedef LocalModel = ({String provider, String model, String host, int port});
+
+/// Where a question to [m] goes: `host:port` (an IPv6 host in brackets).
+String serverAddress(LocalModel m) => '${m.host.contains(':') ? '[${m.host}]' : m.host}:${m.port}';
 
 /// What Ask AI says when [m]'s model server does not answer (nothing is started).
 String modelServerDown(LocalModel m) =>
@@ -336,7 +339,8 @@ Future<List<Map<String, dynamic>>> helperStates(
   final found = {for (var i = 0; i < commands.length; i++) commands[i]: paths[i]};
   final pi = found['pi'] != null ? piModels(session) : null;
   final hermes = found['hermes'] != null ? hermesModel(session) : null;
-  final piLocalDefault = pi != null && pi.local.any((m) => m.provider == pi.provider && m.model == pi.model);
+  final piDefaultServer = pi?.local.where((m) => m.provider == pi.provider && m.model == pi.model).firstOrNull;
+  final piLocalDefault = piDefaultServer != null;
   return [
     for (final h in all)
       if ((h.command != 'pi' || pi != null) && (h.catalog == null || found[h.argv.first] != null))
@@ -357,16 +361,21 @@ Future<List<Map<String, dynamic>>> helperStates(
               (h.command == 'hermes' && hermes?.local != null) ||
               h.env.any((e) => (session.environment[e] ?? '').isNotEmpty) ||
               h.files.any((f) => FileSystemEntity.typeSync(p.join(session.home, f)) != FileSystemEntityType.notFound),
-          // An AI agent is never "local", also with a model server on a loopback address
-          // (that may be Ollama, which can forward a question to a cloud model).
-          if ((h.command == 'pi' && piLocalDefault) || (h.command == 'hermes' && hermes?.local != null))
+          // pi or Hermes with a model server on a loopback address: still an AI agent, and no
+          // locality promise (any server may pass a question on); its address is shown.
+          if (h.command == 'pi' && piDefaultServer != null) ...{
             'model_server': true,
+            'address': serverAddress(piDefaultServer),
+          },
+          if (h.command == 'hermes' && hermes?.local != null) ...{
+            'model_server': true,
+            'address': serverAddress(hermes!.local!),
+          },
           'login': h.login,
           'note': h.note,
         },
-    // Every chat model of pi's loopback model servers, on its own. pi is an AI agent, and
-    // the server may be Ollama (which can forward a question to a cloud model): never
-    // "local", no promise that the question stays on this PC.
+    // Every chat model of pi's loopback model servers, on its own, with the server's
+    // address. No locality promise: pi is an AI agent and any server may pass a question on.
     for (final m in pi?.local ?? const <LocalModel>[])
       // pi's default model is the "pi" entry already.
       if (!(m.provider == pi!.provider && m.model == pi.model))
@@ -376,11 +385,10 @@ Future<List<Map<String, dynamic>>> helperStates(
           'installed': true,
           'signed_in': true,
           'model_server': true,
+          'address': serverAddress(m),
           'login': '',
           'verified': true,
-          'note': 'Through pi and the model server ${m.provider} (${m.host}:${m.port}). pi is an AI agent '
-              'and the server may forward a question (Ollama can, to a cloud model), so Maprisma Launcher '
-              'does not promise that it stays on this PC.',
+          'note': 'Through pi and the model server ${m.provider} at ${serverAddress(m)}.',
         },
     // pi's online models it can use now (a provider signed in, e.g. DeepSeek).
     for (final m in piOnline)

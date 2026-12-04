@@ -355,14 +355,27 @@ class _AskPageState extends State<AskPage> {
       ? choice
       : 'auto';
 
-  /// What a question to [h] means: an agent's plan or tokens, or for pi / Hermes with a
-  /// model server that it may still leave this PC (Ollama can forward it to a cloud model).
+  /// What a question to [h] costs: an agent's plan or tokens; pi / Hermes with a model
+  /// server use that server.
   static String _helperHint(Map<String, dynamic>? h) => h?['model_server'] == true
-      ? trf(
-          '{0} asks a model server only when you click Ask. Ollama can forward a question to a cloud model, so Maprisma Launcher does not promise that it stays on this PC.',
-          [h?['name'] ?? ''],
-        )
+      ? trf('{0} uses its model server, only when you click Ask.', [h?['name'] ?? ''])
       : trf('Uses your {0} plan or tokens, only when you click Ask.', [h?['name'] ?? '']);
+
+  /// Where a question to [h] goes, always shown before Ask: the helper, for pi / Hermes
+  /// with a model server its address, and that it may pass the question on. No helper is
+  /// promised to keep a question on this PC.
+  static String destinationNote(Map<String, dynamic> h) {
+    final name = '${h['name'] ?? ''}';
+    final address = '${h['address'] ?? ''}';
+    final where = address.isEmpty
+        ? trf('Your question goes to {0}.', [name])
+        : trf('Your question goes to {0} and its model server at {1}.', [name, address]);
+    final further = trf(
+      '{0} may pass your question on to other services (for example a cloud model); Maprisma Launcher cannot check this.',
+      [name],
+    );
+    return '$where $further';
+  }
 
   /// A helper's name, "(untested)" when the catalog's entry was never tried.
   static String helperLabel(Map h) =>
@@ -765,6 +778,21 @@ class _AskPageState extends State<AskPage> {
                   ],
                 ),
               ),
+              // Where the question goes and that it may go further: always shown, wrapped.
+              if (chosen != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      destinationNote(chosen!),
+                      key: const ValueKey('ask-helper-destination'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                 // Enter asks; Ctrl+Enter starts a new line (where the cursor is).

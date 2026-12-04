@@ -18,7 +18,7 @@ _No response_
 
 A bar icon and shell companion for **Maprisma Launcher**, a separate desktop application for Omarchy (Flutter + Dart core, MIT, `https://github.com/maprisma/launcher`):
 - **Launch & organise:** narrow list (A–Z, groups, by origin) and wide views (folders, cards with sizes/sources, icons, interactive 3D cube); open floating or on a workspace, switch to or close windows, auto-discover CLI coding agents, and run an optional GTK layer-shell dock.
-- **Ask AI:** optional package discovery and management via Claude Code, Codex, Antigravity, Hermes, `pi`, or `pi` / Hermes with a model server (`llama.cpp`, LM Studio or Ollama; never promised to stay on the PC, since Ollama can forward a question to a cloud model), locked down without tools; every package action is reviewed first and runs in the terminal.
+- **Ask AI:** optional package discovery and management via Claude Code, Codex, Antigravity, Hermes, `pi`, or `pi` / Hermes with a model server (`llama.cpp`, LM Studio or Ollama; the Ask page names where a question goes and that it may be passed on to other services), locked down without tools; every package action is reviewed first and runs in the terminal.
 - **Global shortcuts & key map:** assign 1-step or 2-step Hyprland shortcuts with a live keyboard map coloured by owner (free, user bindings, Omarchy defaults) and safe one-click rebind.
 - Part of the upcoming **Maprisma** AI management suite for Omarchy.
 
