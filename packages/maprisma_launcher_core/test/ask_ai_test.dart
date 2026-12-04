@@ -406,6 +406,10 @@ printf '%s\n' "$@" > "$HOME/hermes-argv.txt"; cat > "$HOME/hermes-stdin.txt"; ec
         modelServerDown((provider: 'llama', model: 'm', host: '127.0.0.1', port: 8080)),
         'The model server llama (127.0.0.1:8080) is not running.',
       );
+      expect(
+        modelServerDown((provider: 'llama', model: 'm', host: '::1', port: 8080)),
+        'The model server llama ([::1]:8080) is not running.',
+      );
     });
 
     test('a helper that is not installed is refused', () async {

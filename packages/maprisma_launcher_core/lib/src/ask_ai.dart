@@ -271,7 +271,7 @@ String serverAddress(LocalModel m) => '${m.host.contains(':') ? '[${m.host}]' : 
 String modelServerDown(LocalModel m) =>
     m.port == 11434 || m.provider.toLowerCase().contains('ollama')
     ? 'Ollama is not running.'
-    : 'The model server ${m.provider} (${m.host}:${m.port}) is not running.';
+    : 'The model server ${m.provider} (${serverAddress(m)}) is not running.';
 
 /// pi's configuration (bounded reads): its loopback model servers' models, and its default.
 ({List<LocalModel> local, String? provider, String? model}) piModels(Session session) {

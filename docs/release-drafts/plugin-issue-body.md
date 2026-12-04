@@ -29,7 +29,7 @@ The plugin consists of `BarWidget.qml`, `Panel.qml`, `maprisma-launcher-toggle`,
 
 Dependency outside the standard install: the `maprisma-launcher` app, which the plugin's install panel downloads and checks after the Install click (README also shows the manual commands); plus the optional `gtk-layer-shell` package if the user enables the dock. All package-manager and Hyprland shortcut features live in the external app, not in this plugin.
 
-Tests: `sh tests/test-toggle.sh` (mock app and mock notifier) and `sh tests/test-install.sh` (mock download, cancellation and destination race). `preview.png`: composite of 4 real screenshots of the app on Omarchy (Folders + window menu, Ask AI with local/cloud models, Global Shortcuts + owner-coloured key map, 3D Cube + optional dock).
+Tests: `sh tests/test-toggle.sh` (mock app and mock notifier) and `sh tests/test-install.sh` (mock download, cancellation and destination race). `preview.png`: composite of 4 real screenshots of the app on Omarchy (Folders + window menu, Ask AI with agents and model servers, Global Shortcuts + owner-coloured key map, 3D Cube + optional dock).
 
 ### Submission checklist
 
