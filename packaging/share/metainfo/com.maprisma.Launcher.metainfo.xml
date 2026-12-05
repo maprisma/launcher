@@ -17,11 +17,12 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.5.6" date="2026-12-04">
+    <release version="0.5.7" date="2026-12-05">
       <description>
-        <p>maprisma-kit v0.3.4: questions only on stdin. The dock now also runs on KDE Plasma, COSMIC and Hyprland without Omarchy (Wayland). GNOME has no way to place it; Settings says why. On Omarchy, a notice when its own dock is on the same edge.</p>
+        <p>Ask AI: one time limit for the whole question, the helper's output included. The helper runs in its own process group; anything it leaves behind is stopped when it finishes, and everything is stopped at the time limit, so a question can no longer wait forever.</p>
       </description>
     </release>
+    <release version="0.5.6" date="2026-12-04"/>
     <release version="0.5.5" date="2026-12-04"/>
     <release version="0.5.4" date="2026-12-04"/>
     <release version="0.5.3" date="2026-11-28"/>

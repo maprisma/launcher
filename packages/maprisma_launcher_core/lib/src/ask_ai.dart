@@ -811,11 +811,34 @@ Map<String, dynamic> checkPicks(Map<String, dynamic>? answer, List<Map> found, S
 /// One run of a helper: the prompt on stdin, in a private work folder, bounded
 /// in time and output; logged in the plugins' shared run log.
 final class AskRunner {
-  AskRunner(this.session);
+  AskRunner(this.session, {this.timeout = askTimeout});
   final Session session;
-  Process? _running;
 
-  void cancel() => _running?.kill(ProcessSignal.sigterm);
+  /// The deadline for the whole request: the helper, its children and the draining of its output.
+  final Duration timeout;
+  Process? _running;
+  var _grouped = false;
+
+  void cancel() {
+    final process = _running;
+    if (process != null) _kill(process, _grouped, ProcessSignal.sigterm);
+  }
+
+  /// The helper and every process it started in its group (it leads its own,
+  /// see [_setsid]); without setsid only the helper itself.
+  static void _kill(Process process, bool grouped, ProcessSignal signal) {
+    if (!(grouped && Posix.instance.killGroup(process.pid, signal))) process.kill(signal);
+  }
+
+  /// util-linux setsid at its system path (never looked up on PATH): the
+  /// helper then leads a new session and process group, so a kill reaches
+  /// the children it starts too.
+  static String? _setsid() {
+    for (final path in const ['/usr/bin/setsid', '/bin/setsid']) {
+      if (Posix.instance.executable(path)) return path;
+    }
+    return null;
+  }
 
   Future<String> run(
     String command,
@@ -896,21 +919,26 @@ final class AskRunner {
     var ok = false;
     var result = '';
     try {
+      // setsid -w: the helper leads its own process group (setsid execs it in
+      // place, so its pid is the group's id) and the exit code is the helper's.
+      final setsid = _setsid();
       final process = _running = await Process.start(
-        argv.first,
-        argv.sublist(1),
+        setsid ?? argv.first,
+        [if (setsid != null) ...['-w', '--', argv.first], ...argv.sublist(1)],
         workingDirectory: work,
         environment: session.environment,
         includeParentEnvironment: false,
       );
+      final grouped = _grouped = setsid != null;
       // Its output is read from the start (a full pipe must not stall it);
       // the question goes to stdin, and
       // a helper that exits early (a broken pipe) is not an error by itself.
       final out = BytesBuilder(copy: false);
-      final outDone = process.stdout.listen((chunk) {
+      final outSub = process.stdout.listen((chunk) {
         if (out.length < maxAnswerBytes) out.add(chunk);
-      }).asFuture<void>();
-      final errDone = process.stderr.drain<void>();
+      });
+      final errSub = process.stderr.listen((_) {});
+      final drained = Future.wait([outSub.asFuture<void>(), errSub.asFuture<void>()]);
       process.stdin.done.ignore();
       try {
         process.stdin.add(catalogAskStdin(prompt, helper: formatHelper));
@@ -918,15 +946,25 @@ final class AskRunner {
         // It went away; its exit code says how.
       }
       unawaited(process.stdin.close().catchError((_) {}));
-      final code = await process.exitCode.timeout(
-        askTimeout,
-        onTimeout: () {
-          process.kill(ProcessSignal.sigkill);
-          throw TimeoutException('The helper took too long.');
-        },
-      );
-      await outDone;
-      await errDone;
+      // One deadline for the whole request: the helper's exit and the end of
+      // both of its output streams. A child that keeps them open cannot keep
+      // the request waiting: whatever the helper left in its group is killed
+      // once it exits, and on the deadline the group is killed and both
+      // streams are cancelled, so run() always completes.
+      final int code;
+      try {
+        code = await () async {
+          final code = await process.exitCode;
+          if (grouped) Posix.instance.killGroup(process.pid, ProcessSignal.sigkill);
+          await drained;
+          return code;
+        }().timeout(timeout);
+      } on TimeoutException {
+        _kill(process, grouped, ProcessSignal.sigkill);
+        outSub.cancel().ignore();
+        errSub.cancel().ignore();
+        throw TimeoutException('The helper took too long.');
+      }
       if (code != 0) throw StateError('The helper stopped ($code).');
       final hasAnswer = helper.argv.contains('{answer}') &&
           FileSystemEntity.typeSync(answerFile, followLinks: false) != FileSystemEntityType.notFound;

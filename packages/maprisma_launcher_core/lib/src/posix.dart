@@ -46,6 +46,8 @@ final class Posix {
   static final _uid = _lib.lookupFunction<Uint32 Function(), int Function()>(
     'getuid',
   );
+  static final _kill = _lib
+      .lookupFunction<Int Function(Int, Int), int Function(int, int)>('kill');
 
   static const _rdonly = 0,
       _nonBlock = 0x800,
@@ -55,6 +57,11 @@ final class Posix {
       _emptyPath = 0x1000;
 
   int get uid => _uid();
+
+  /// kill(-[pgid], [signal]): every process of the process group [pgid].
+  /// Never for 0 or 1: kill(0, …) and kill(-1, …) would reach this app's own
+  /// group or every process of the account.
+  bool killGroup(int pgid, ProcessSignal signal) => pgid > 1 && _kill(-pgid, signal.signalNumber) == 0;
 
   /// Owner of a path, following links, from statx(2).
   int? owner(String path) {
