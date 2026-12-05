@@ -17,6 +17,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.8" date="2026-12-05">
+      <description>
+        <p>Ask AI with GitHub Copilot now also denies it file reads and its built-in GitHub MCP servers, besides the shell, file writes, the web and its memory.</p>
+      </description>
+    </release>
     <release version="0.5.7" date="2026-12-05">
       <description>
         <p>Ask AI: one time limit for the whole question, the helper's output included. The helper runs in its own process group; anything it leaves behind is stopped when it finishes, and everything is stopped at the time limit, so a question can no longer wait forever.</p>
