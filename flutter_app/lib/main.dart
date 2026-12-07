@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:maprisma_core_kit/files.dart' show privateFilesMessageFormatter;
 import 'package:maprisma_launcher_core/maprisma_launcher_core.dart' show saveScreenshotNote, saveScreenshotTo, screenshotFolder;
+import 'package:maprisma_ui/update.dart';
 import 'package:maprisma_ui/voice.dart' show VoiceInput;
 import 'package:maprisma_ui/window.dart';
 import 'package:maprisma_ui/window_style.dart';
@@ -91,7 +92,7 @@ Future<void> main(List<String> args) async {
     if (call.method == 'blur') windowFocused.value = false;
     if (call.method == 'outside') clickedOutside.value++;
   });
-  runApp(MaprismaLauncherApp(core: backend.call, look: look, settings: settings));
+  runApp(MaprismaLauncherApp(core: backend.call, look: look, settings: settings, startUpdater: true));
 }
 
 /// Popup mode (Settings › Window): on Omarchy and Hyprland by default. Only
@@ -107,10 +108,19 @@ bool isPopup(Map settings, Map look) {
 bool popupPossible(Map look) => look['desktop'] == 'omarchy' || look['hyprland'] == true;
 
 class MaprismaLauncherApp extends StatefulWidget {
-  const MaprismaLauncherApp({super.key, required this.core, required this.look, this.settings = const {}});
+  const MaprismaLauncherApp({
+    super.key,
+    required this.core,
+    required this.look,
+    this.settings = const {},
+    this.updater,
+    this.startUpdater = false,
+  });
   final CoreCall core;
   final Map<String, dynamic> look;
   final Map<String, dynamic> settings;
+  final Updater? updater;
+  final bool startUpdater;
   @override
   State<MaprismaLauncherApp> createState() => _MaprismaLauncherState();
 }
@@ -120,6 +130,8 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
   late String cornersSetting = widget.settings['corners'] as String? ?? 'windows';
   late String skinSetting = normalizeSkin(widget.settings[skinKey] as String?);
   late Map<String, dynamic> settings = widget.settings;
+  late final Updater _updater;
+  late final bool _ownsUpdater;
 
   /// Popup mode (Settings › Window): on Omarchy by default the window floats
   /// centred at the saved size without a title bar, as the old App Manager's
@@ -334,6 +346,20 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
   @override
   void initState() {
     super.initState();
+    _ownsUpdater = widget.updater == null;
+    _updater = widget.updater ??
+        Updater(
+          UpdateApp(
+            id: 'launcher',
+            repo: 'maprisma/launcher',
+            assetPrefix: 'Maprisma-Launcher',
+            version: '0.5.9',
+          ),
+          language: I18n.language,
+        );
+    if (widget.startUpdater) {
+      unawaited(_updater.start());
+    }
     WidgetsBinding.instance.addObserver(this);
     shownAgain.addListener(_reloadLook);
     shownAgain.addListener(_placePopup);
@@ -367,6 +393,7 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
     _esc.detach();
     _windowSize.dispose();
     _windowPlace.dispose();
+    if (_ownsUpdater) _updater.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -452,6 +479,7 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
           onSettings: _onSettings,
           windowRounding: look['rounding'] as int?,
           popupPossible: popupPossible(look),
+          updater: _updater,
         ),
       ),
     );

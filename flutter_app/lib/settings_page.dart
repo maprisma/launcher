@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:maprisma_launcher_core/maprisma_launcher_core.dart' show homeShort, screenshotFolder;
+import 'package:maprisma_ui/update.dart';
 
 import 'backend.dart';
 import 'core_call.dart';
@@ -30,6 +31,8 @@ class SettingsPage extends StatefulWidget {
     required this.onChanged,
     this.windowRounding,
     this.popupPossible = true,
+    this.updater,
+    this.initialSection,
   });
   final CoreCall core;
   final Map<String, dynamic> settings;
@@ -39,6 +42,8 @@ class SettingsPage extends StatefulWidget {
   /// Popup mode works in this session (Hyprland); elsewhere the row says it
   /// falls back to a normal window.
   final bool popupPossible;
+  final Updater? updater;
+  final String? initialSection;
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -59,6 +64,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialSection != null) _chosen = widget.initialSection;
     _loadManagers();
     widget.core('admin.state').then((r) {
       if (mounted) setState(() => admin = r);
@@ -1049,6 +1055,17 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   _Section('dock', tr('Dock'), Icons.dock_outlined),
                   ..._dockRows(),
+                  if (widget.updater case final updater?) ...[
+                    _Section(
+                      'updates',
+                      UpdateStrings.of(context, language: I18n.language).tr('Updates'),
+                      Icons.system_update_alt,
+                    ),
+                    UpdateSettingsSection(
+                      updater: updater,
+                      language: I18n.language,
+                    ),
+                  ],
                 ]),
               ),
             ],

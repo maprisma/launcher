@@ -90,6 +90,9 @@ case "$*" in
     /bin/cat > "$HOME/prompt"
     echo web >> "$HOME/web-calls"
     printf '%s\n' '{"found":[{"repository":"https://github.com/storytold/craft-launcher","source":"https://getartcraft.com/apps/launcher"}],"summary":"Official project"}' ;;
+  *stream-json*)
+    /bin/cat > /dev/null
+    printf '%s\n' '{"event":"result","result":{"status":"SUCCESS","response":"{\"action\":\"search\",\"queries\":[\"zzqq launcher\"],\"installed\":[]}"}}' ;;
   *)
     /bin/cat > /dev/null
     printf '%s\n' '{"action":"search","queries":["zzqq launcher"],"installed":[]}' ;;

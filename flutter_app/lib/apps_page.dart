@@ -21,6 +21,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
+import 'package:maprisma_ui/update.dart';
 
 import 'app_icon.dart';
 import 'backend.dart';
@@ -92,6 +93,7 @@ class AppsPage extends StatefulWidget {
     this.onSettings,
     this.windowRounding,
     this.popupPossible = true,
+    this.updater,
   });
   final CoreCall core;
   final String desktop;
@@ -104,6 +106,7 @@ class AppsPage extends StatefulWidget {
   final int? windowRounding;
   final Listenable? shownAgain;
   final VoidCallback? onHide;
+  final Updater? updater;
   @override
   State<AppsPage> createState() => AppsPageState();
 }
@@ -1866,13 +1869,15 @@ class AppsPageState extends State<AppsPage> {
     if (changed == true) await _load();
   }
 
-  Future<void> openSettings() => Navigator.of(context).push(
+  Future<void> openSettings({String? initialSection}) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => SettingsPage(
         core: widget.core,
         settings: settings,
         windowRounding: widget.windowRounding,
         popupPossible: widget.popupPossible,
+        updater: widget.updater,
+        initialSection: initialSection,
         onChanged: (fresh) {
           setState(() => _takeSettings(fresh));
           widget.onSettings?.call(fresh);
@@ -2102,6 +2107,25 @@ class AppsPageState extends State<AppsPage> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (widget.updater case final updater?) ...[
+                  UpdateHeaderButton(
+                    updater: updater,
+                    onOpenSettings: () => openSettings(initialSection: 'updates'),
+                    language: I18n.language,
+                  ),
+                  StreamBuilder<UpdateStatus>(
+                    stream: updater.status,
+                    initialData: updater.current,
+                    builder: (_, snap) {
+                      final st = snap.data ?? updater.current;
+                      final shown =
+                          st.hasUpdate ||
+                          st.compat.state == CompatState.updateNeeded ||
+                          st.compat.state == CompatState.note;
+                      return shown ? const SizedBox(width: 8) : const SizedBox.shrink();
+                    },
+                  ),
+                ],
                 if (viewCard != null) ...[viewCard, const SizedBox(width: 8)],
                 _headerCard(),
               ],
