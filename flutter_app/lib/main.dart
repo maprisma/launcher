@@ -353,7 +353,7 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
             id: 'launcher',
             repo: 'maprisma/launcher',
             assetPrefix: 'Maprisma-Launcher',
-            version: '0.5.9',
+            version: '0.5.10',
           ),
           language: I18n.language,
         );
