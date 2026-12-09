@@ -4,21 +4,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maprisma_core_kit/net.dart';
+import 'package:maprisma_core_kit/testing.dart';
 import 'package:maprisma_launcher/apps_page.dart';
 import 'package:maprisma_ui/update.dart';
-
-final class _FakeFetcher implements Fetcher {
-  _FakeFetcher(this.replies);
-  final Map<String, Reply> replies;
-
-  @override
-  Future<Reply> get(
-    String url, {
-    Map<String, String> headers = const {},
-    int maxBytes = 8 << 20,
-    String? etag,
-  }) async => replies[url] ?? Reply(404, '');
-}
 
 void main() {
   testWidgets('UpdateHeaderButton opens Settings on Updates section with UpdateSettingsSection', (tester) async {
@@ -36,7 +24,7 @@ void main() {
         assetPrefix: 'Maprisma-Launcher',
         version: '0.5.9',
       ),
-      fetcher: _FakeFetcher({
+      fetcher: FakeFetcher({
         defaultReleasesUrl: Reply(
           200,
           jsonEncode({
@@ -50,10 +38,10 @@ void main() {
           }),
         ),
         defaultCompatFeedUrl: Reply(200, jsonEncode({'schema': 1, 'advisories': []})),
-      }),
+      }, Reply(404, '')),
       paths: UpdatePaths(configFile: '${tmp.path}/updates.json', cacheDir: '${tmp.path}/cache'),
       environment: const {'XDG_CURRENT_DESKTOP': 'COSMIC'},
-      runCommand: (_, {timeout = const Duration(seconds: 2), maxBytes = 256 * 1024, okCodes = const {0}}) async => null,
+      processRunner: FakeProcessRunner(),
     );
     addTearDown(updater.dispose);
 

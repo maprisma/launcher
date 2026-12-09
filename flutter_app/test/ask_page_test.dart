@@ -458,6 +458,79 @@ void main() {
     expect(find.text('Hide'), findsOneWidget);
   });
 
+  testWidgets('Unhide clicked twice while it is saving changes it once; a failure is said and the button works again',
+      (tester) async {
+    final changed = <String>[];
+    var gate = Completer<void>();
+    var fail = false;
+    final base = actions();
+    final AppActions slowHide = (
+      open: base.open,
+      uninstall: base.uninstall,
+      uninstallAll: base.uninstallAll,
+      update: base.update,
+      updateAppImage: base.updateAppImage,
+      updateSystem: base.updateSystem,
+      details: base.details,
+      updateKind: base.updateKind,
+      setHidden: (Map app, bool hidden) async {
+        changed.add('${app['key']} $hidden');
+        await gate.future;
+        if (fail) throw StateError('disk full');
+      },
+    );
+    await tester.pumpWidget(MaterialApp(home: AskPage(core: fake, apps: apps, actions: slowHide)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'list my hidden apps');
+    await tester.tap(find.byTooltip('Ask'));
+    await tester.pumpAndSettle();
+    fail = true;
+    await tester.tap(find.text('Unhide'));
+    await tester.pump();
+    await tester.tap(find.text('Unhide'));
+    await tester.pump();
+    expect(changed, ['k4 false']);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('disk full'), findsOneWidget); // the snack bar
+    expect(find.text('Unhide'), findsOneWidget);
+    fail = false;
+    gate = Completer<void>()..complete();
+    await tester.tap(find.text('Unhide'));
+    await tester.pumpAndSettle();
+    expect(changed, ['k4 false', 'k4 false']);
+    expect(find.text('Hide'), findsOneWidget);
+  });
+
+  testWidgets('Install… clicked twice opens one review, not two', (tester) async {
+    final gate = Completer<void>();
+    Future<Map<String, dynamic>> slowPlan(String method, [Map<String, dynamic> params = const {}]) async {
+      if (method == 'packages.install_plan') await gate.future;
+      return fake(method, params);
+    }
+
+    asked.clear();
+    await tester.pumpWidget(MaterialApp(home: AskPage(core: slowPlan, apps: apps, actions: actions())));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'install the taskmanager appimage');
+    await tester.tap(find.byTooltip('Ask'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Install…'));
+    await tester.pump();
+    await tester.tap(find.text('Install…'));
+    await tester.pump();
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(asked.where((a) => a['method'] == 'packages.install_plan'), hasLength(1));
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.tap(find.text('Install…'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget); // usable again after the first review ended
+  });
+
   testWidgets('suggestions: save what you typed, edit one in place (Esc cancels), remove, back to built-in', (tester) async {
     asked.clear();
     savedPrompts = null;

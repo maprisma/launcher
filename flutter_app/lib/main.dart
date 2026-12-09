@@ -12,6 +12,7 @@ import 'package:maprisma_ui/update.dart';
 import 'package:maprisma_ui/voice.dart' show VoiceInput;
 import 'package:maprisma_ui/window.dart';
 import 'package:maprisma_ui/window_style.dart';
+import 'package:maprisma_ui/errors.dart' show installMaprismaErrorHandlers;
 
 import 'apps_page.dart';
 import 'backend.dart';
@@ -71,6 +72,7 @@ Future<void> main(List<String> args) async {
   // `maprisma-launcher --dock`: the dock, a process of its own (dock_app.dart).
   if (args.contains('--dock')) return runDock();
   WidgetsFlutterBinding.ensureInitialized();
+  installMaprismaErrorHandlers(appId: 'maprisma-launcher');
   privateFilesMessageFormatter = trf;
   VoiceInput.formatMessage = trf;
   final backend = await Backend.start();

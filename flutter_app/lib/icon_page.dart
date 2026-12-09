@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:maprisma_ui/actions.dart';
 
 import 'app_icon.dart';
 import 'backend.dart';
@@ -31,6 +32,14 @@ class _IconPageState extends State<IconPage> {
   int _search = 0;
   String status = '';
 
+  /// "Use its own icon": one reset at a time (a double click sent two and popped twice).
+  late final _reset = AsyncAction(
+    language: () => I18n.language,
+    onError: (e, message) {
+      if (mounted) setState(() => status = e is ServiceError ? trf('That did not work ({0}).', [e.code]) : message);
+    },
+  );
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +48,7 @@ class _IconPageState extends State<IconPage> {
 
   @override
   void dispose() {
+    _reset.dispose();
     query.dispose();
     super.dispose();
   }
@@ -93,6 +103,11 @@ class _IconPageState extends State<IconPage> {
     } on ServiceError catch (e) {
       if (mounted) setState(() => status = trf('That did not work ({0}).', [e.code]));
     }
+  }
+
+  Future<void> _resetIcon() async {
+    await widget.core('icons.reset', {'key': widget.app['key']});
+    if (mounted) Navigator.pop(context, true);
   }
 
   Widget _tile(String? file, String caption, VoidCallback onTap) => Tooltip(
@@ -171,10 +186,7 @@ class _IconPageState extends State<IconPage> {
                   if (widget.app['icon_chosen'] == true) ...[
                     const SizedBox(width: 8),
                     TextButton(
-                      onPressed: () async {
-                        await widget.core('icons.reset', {'key': widget.app['key']});
-                        if (context.mounted) Navigator.pop(context, true);
-                      },
+                      onPressed: () => _reset.run(_resetIcon),
                       child: Text(tr('Use its own icon')),
                     ),
                   ],

@@ -6,6 +6,7 @@ import 'backend.dart';
 import 'core_call.dart';
 import 'i18n.dart';
 import 'install_page.dart';
+import 'package:maprisma_ui/actions.dart';
 import 'package:maprisma_ui/voice.dart';
 import 'shortcut_page.dart';
 import 'theme.dart';
@@ -90,14 +91,25 @@ class _AskPageState extends State<AskPage> {
   bool _isHidden(Map app) =>
       hiddenNow['${app['key']}'] ?? app['hidden'] == true;
 
+  /// One action per app button (hide, install): a double click runs it once, not twice.
+  final Map<String, AsyncAction> _actions = {};
+
+  AsyncAction _action(String key) => _actions.putIfAbsent(
+    key,
+    () => AsyncAction(
+      language: () => I18n.language,
+      onError: (e, message) => _say(e is ServiceError ? trf('That did not work ({0}).', [e.code]) : message),
+    ),
+  );
+
   /// Hide / Unhide as a toggle: one click each way, nothing without it.
   Widget _hideButton(Map app) {
     final hidden = _isHidden(app);
     return TextButton.icon(
-      onPressed: () async {
+      onPressed: () => _action('hide:${app['key']}').run(() async {
         await widget.actions.setHidden(app, !hidden);
         if (mounted) setState(() => hiddenNow['${app['key']}'] = !hidden);
-      },
+      }),
       icon: Icon(hidden ? Icons.visibility : Icons.visibility_off, size: 16),
       label: Text(hidden ? tr('Unhide') : tr('Hide')),
     );
@@ -129,6 +141,9 @@ class _AskPageState extends State<AskPage> {
 
   @override
   void dispose() {
+    for (final action in _actions.values) {
+      action.dispose();
+    }
     request.dispose();
     _field.dispose();
     promptEdit.dispose();
@@ -1151,11 +1166,11 @@ class _AskPageState extends State<AskPage> {
                     : !_allowed('launcher.install', source: '${pick['manager']}')
                     ? null
                     : TextButton(
-                        onPressed: () async {
+                        onPressed: () => _action('install:${pick['manager']}:${pick['package']}').run(() async {
                           if (await reviewInstall(context, widget.core, pick, _source(pick)) && mounted) {
                             setState(() => installedHere.add('${pick['manager']}:${pick['package']}'));
                           }
-                        },
+                        }),
                         child: Text(tr('Install…')),
                       ),
               ),

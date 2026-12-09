@@ -14,6 +14,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:maprisma_launcher_core/maprisma_launcher_core.dart' show HyprEvents, dockEvent;
+import 'package:maprisma_ui/errors.dart' show installMaprismaErrorHandlers;
 
 import 'app_icon.dart';
 import 'backend.dart';
@@ -46,6 +47,7 @@ const _menuWidth = 220.0;
 /// The dock process's Dart side: refuses unless the dock is on and possible here.
 Future<void> runDock() async {
   WidgetsFlutterBinding.ensureInitialized();
+  installMaprismaErrorHandlers(appId: 'maprisma-launcher');
   Future<void> quit(int code) async {
     try {
       await dockChannel.invokeMethod<void>('quit', code);
