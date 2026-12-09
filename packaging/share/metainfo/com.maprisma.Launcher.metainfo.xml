@@ -17,6 +17,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.11" date="2026-12-09">
+      <description>
+        <p>Shared Maprisma kit 0.5.1: crashes and errors are now written to a private error log, and a window snapped to half the screen on KDE Plasma or COSMIC no longer becomes the saved window size. Ask AI: a double click on Hide/Unhide or Install… runs it only once, and a failure is shown. Change icon: “Use its own icon” resets only once, and a refused reset shows “That did not work” instead of failing silently.</p>
+      </description>
+    </release>
     <release version="0.5.10" date="2026-12-08">
       <description>
         <p>Shared maprisma-kit 0.4.1 (performance fixes for watchers, Hyprland polling and look parsing).</p>
