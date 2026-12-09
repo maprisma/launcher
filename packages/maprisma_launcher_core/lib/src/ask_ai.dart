@@ -22,9 +22,9 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:maprisma_core_kit/ai.dart';
+import 'package:maprisma_core_kit/ai.dart' as kit;
+import 'package:maprisma_core_kit/ai.dart' show CatalogHelper, HelpersCatalog, findHelperCommand, helpersCatalog;
 import 'package:maprisma_core_kit/process.dart';
 import 'package:path/path.dart' as p;
 
@@ -33,6 +33,8 @@ import 'groups.dart' as groups;
 import 'mcp.dart' show askAiManageToolNames, askAiManageToolsPrompt, askAiSafeSettings;
 import 'posix.dart';
 import 'shortcuts.dart' show keyMapKey, modOrder;
+
+export 'package:maprisma_core_kit/ai.dart' show LocalModel, localHelperId;
 
 /// One helper: how it runs without tools, how its sign-in is recognised
 /// (only whether a file exists is checked, never its content), how to sign in.
@@ -44,199 +46,80 @@ typedef Helper = ({
   List<String> env,
   String login,
   String note,
-  // A helper of Maprisma's catalog run by its `ask` argv (null: one of the
-  // Launcher's own, with their stricter argv, sign-in check and handling).
   CatalogHelper? catalog,
-  // false: the catalog's entry was not tried with the agent yet ("(untested)").
   bool verified,
 });
 
-/// The helpers in the catalog's order: the Launcher's own ([ownHelpers]) where
-/// the catalog names them, every other entry with an `ask` as the catalog runs
-/// it; own helpers the catalog lacks come last.
 List<Helper> get helpers => helpersFrom(helpersCatalog());
 
 List<Helper> helpersFrom(HelpersCatalog catalog) {
+  final own = ownHelpers;
   final out = <Helper>[
-    for (final e in catalog.helpers) ownHelpers.where((h) => h.command == e.id).firstOrNull ?? catalogHelper(e),
+    for (final e in catalog.helpers) own.where((h) => h.command == e.id).firstOrNull ?? catalogHelper(e),
   ];
-  for (final h in ownHelpers) {
+  for (final h in own) {
     if (!out.any((o) => o.command == h.command)) out.add(h);
   }
   return out;
 }
 
-/// A catalog entry as a helper: its id is its `command` here (the id the
-/// Launcher and the shared choice use); its sign-in can't be told here.
 Helper catalogHelper(CatalogHelper e) => (
   command: e.id,
   name: e.name,
   argv: e.argv,
   files: const [],
-  env: const [],
+  env: kit.catalogEnv[e.id] ?? const [],
   login: '',
   note: '',
   catalog: e,
   verified: e.verified,
 );
 
-const ownHelpers = <Helper>[
-  (
-    command: 'claude',
-    name: 'Claude Code',
-    // Maprisma's adapters/claude.toml [rewrite] + [closed].background.
-    argv: [
-      'claude',
-      '-p',
-      '--tools',
-      '',
-      '--strict-mcp-config',
-      '--no-session-persistence',
-      '--disable-slash-commands',
-      '--output-format',
-      'text',
-      '--settings',
-      '{"disableAllHooks": true}',
-    ],
-    files: ['.claude/.credentials.json'],
-    env: ['ANTHROPIC_API_KEY'],
-    login: 'claude auth login',
-    note: 'No tools: it only reads what Maprisma Launcher sends.',
-    catalog: null,
-    verified: true,
-  ),
-  (
-    command: 'codex',
-    name: 'Codex',
-    // adapters/codex.toml [rewrite] + [closed].background; the answer in {answer}.
-    argv: [
-      'codex',
-      'exec',
-      '--sandbox',
-      'read-only',
-      '--skip-git-repo-check',
-      '--disable',
-      'apps',
-      '--disable',
-      'plugins',
-      '--disable',
-      'hooks',
-      '--output-last-message',
-      '{answer}',
-      '-',
-    ],
-    files: ['.codex/auth.json'],
-    env: ['OPENAI_API_KEY'],
-    login: 'codex login',
-    note: 'Read-only sandbox.',
-    catalog: null,
-    verified: true,
-  ),
-  (
-    command: 'agy',
-    name: 'Antigravity',
-    // agy has no tool-free mode: plan mode (no edits) in its sandbox, prompt via stream-json stdin.
-    argv: [
-      'agy',
-      '--input-format',
-      'stream-json',
-      '--output-format',
-      'stream-json',
-      '--mode',
-      'plan',
-      '--sandbox',
-      '--disable-slash-commands',
-    ],
-    files: ['.gemini/antigravity-cli/history.jsonl'],
-    env: ['GEMINI_API_KEY'],
-    login: 'agy',
-    note: 'Read-only plan mode: it can read files, it cannot change any.',
-    catalog: null,
-    verified: true,
-  ),
-  (
-    command: 'pi',
-    name: 'pi',
-    // Maprisma's adapters/pi.toml [advise]: no tools, MCP servers, extensions
-    // or project files; the prompt on stdin. Its model: pi's default, or a
-    // local one (piLocalModels) with --provider/--model and --offline.
-    argv: [
-      'pi',
-      '-p',
-      '--no-session',
-      '--no-tools',
-      '--no-mcp',
-      '--no-extensions',
-      '--no-context-files',
-      '--no-approve',
-    ],
-    files: ['.pi/agent/auth.json'],
-    env: ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY'],
-    login: 'pi',
-    note: 'No tools, MCP servers, extensions or project files.',
-    catalog: null,
-    verified: true,
-  ),
-  (
-    command: 'hermes',
-    name: 'Hermes',
-    // Maprisma's adapters/hermes.toml [ask]: only its in-memory task list
-    // (no files, terminal, web or MCP), no project rules or memory; the
-    // The single query is read from stdin; never put private text in argv.
-    argv: ['hermes', 'chat', '--query-file', '-', '--oneshot', '-t', 'todo', '--ignore-rules'],
-    files: ['.hermes/auth.json'],
-    env: ['OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY'],
-    login: 'hermes',
-    note: 'Only its in-memory task list: no files, terminal, web or MCP.',
-    catalog: null,
-    verified: true,
-  ),
-];
+const _agyHelper = (
+  command: 'agy',
+  name: 'Antigravity',
+  argv: [
+    'agy',
+    '--input-format',
+    'stream-json',
+    '--output-format',
+    'stream-json',
+    '--mode',
+    'plan',
+    '--sandbox',
+    '--disable-slash-commands',
+  ],
+  files: ['.gemini/antigravity-cli/history.jsonl'],
+  env: ['GEMINI_API_KEY'],
+  login: 'agy',
+  note: 'Read-only plan mode: it can read files, it cannot change any.',
+  catalog: null,
+  verified: true,
+);
 
-/// Hermes's default model (~/.hermes/config.yaml, read bounded, a few lines
-/// of YAML by indentation): its name and, when its server is on a loopback address, where.
-({String? model, LocalModel? local}) hermesModel(Session session) {
-  final bytes = Posix.instance.readRegular(p.join(session.home, '.hermes/config.yaml'), 1024 * 1024);
-  if (bytes == null) return (model: null, local: null);
-  String? model, provider;
-  final apis = <String, String>{};
-  // The block each key is in, by its indentation (any width; a tab as 8).
-  final path = <(int, String)>[];
-  for (final raw in utf8.decode(bytes, allowMalformed: true).split('\n')) {
-    final line = raw.replaceAll('\t', '        ');
-    final m = RegExp(r'^(\s*)([A-Za-z0-9_.-]+):\s*(.*?)\s*$').firstMatch(line);
-    if (m == null || line.trimLeft().startsWith('#')) continue;
-    final indent = m[1]!.length, key = m[2]!;
-    var value = m[3]!;
-    // A quoted value ends at its closing quote; an unquoted one at " #".
-    if (value.startsWith('"') || value.startsWith("'")) {
-      final close = value.indexOf(value[0], 1);
-      value = close > 0 ? value.substring(1, close) : value.substring(1);
-    } else {
-      final hash = value.indexOf(' #');
-      if (hash >= 0) value = value.substring(0, hash).trimRight();
-    }
-    while (path.isNotEmpty && path.last.$1 >= indent) {
-      path.removeLast();
-    }
-    final parents = [for (final (_, k) in path) k];
-    if (parents.length == 1 && parents[0] == 'model') {
-      if (key == 'default') model = value;
-      if (key == 'provider') provider = value;
-    } else if (parents.length == 2 && parents[0] == 'providers' && key == 'api') {
-      apis[parents[1]] = value;
-    }
-    path.add((indent, key));
+List<Helper> get ownHelpers {
+  final kitOwn = kit.ownAskHelpers(appName: 'Maprisma Launcher');
+  Helper adapt(kit.Helper h) => (
+    command: h.id,
+    name: h.name,
+    argv: h.argv,
+    files: h.files,
+    env: h.env,
+    login: h.login,
+    note: h.note,
+    catalog: h.catalog,
+    verified: h.verified,
+  );
+  final out = <Helper>[];
+  for (final h in kitOwn) {
+    out.add(adapt(h));
+    if (h.id == 'codex') out.add(_agyHelper);
   }
-  if (model == null || !_piName.hasMatch(model)) return (model: null, local: null);
-  final url = Uri.tryParse(apis[provider] ?? '');
-  final isLocal = url != null && provider != null && _piName.hasMatch(provider) &&
-      const {'127.0.0.1', 'localhost', '::1'}.contains(url.host);
-  final LocalModel? local = isLocal
-      ? (provider: provider, model: model, host: url.host, port: url.hasPort ? url.port : (url.scheme == 'https' ? 443 : 80))
-      : null;
-  return (model: model, local: local);
+  return out;
 }
+
+/// Hermes's default model (`~/.hermes/config.yaml`) via `maprisma_core_kit`.
+({String? model, kit.LocalModel? local}) hermesModel(Session session) => kit.hermesModel(session.home);
 
 /// pi's usable models right now (`pi --list-models`: signed-in providers and
 /// local ones), bounded; speech and the like left out.
@@ -272,60 +155,18 @@ final _notChat = RegExp(
 );
 final _piName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$');
 
-typedef LocalModel = ({String provider, String model, String host, int port});
-
 /// Where a question to [m] goes: `host:port` (an IPv6 host in brackets).
-String serverAddress(LocalModel m) => '${m.host.contains(':') ? '[${m.host}]' : m.host}:${m.port}';
+String serverAddress(kit.LocalModel m) => '${m.host.contains(':') ? '[${m.host}]' : m.host}:${m.port}';
 
 /// What Ask AI says when [m]'s model server does not answer (nothing is started).
-String modelServerDown(LocalModel m) =>
-    m.port == 11434 || m.provider.toLowerCase().contains('ollama')
+String modelServerDown(kit.LocalModel m) =>
+    m.port == kit.ollamaPort || m.provider.toLowerCase().contains('ollama')
     ? 'Ollama is not running.'
     : 'The model server ${m.provider} (${serverAddress(m)}) is not running.';
 
-/// pi's configuration (bounded reads): its loopback model servers' models, and its default.
-({List<LocalModel> local, String? provider, String? model}) piModels(Session session) {
-  Map? read(String name) {
-    final bytes = Posix.instance.readRegular(p.join(session.home, '.pi/agent', name), 1024 * 1024);
-    if (bytes == null) return null;
-    try {
-      final data = jsonDecode(utf8.decode(bytes, allowMalformed: true));
-      return data is Map ? data : null;
-    } on FormatException {
-      return null;
-    }
-  }
-
-  final local = <LocalModel>[];
-  final providers = read('models.json')?['providers'];
-  if (providers is Map) {
-    for (final e in providers.entries) {
-      final provider = '${e.key}';
-      final conf = e.value;
-      if (conf is! Map || !_piName.hasMatch(provider)) continue;
-      final url = Uri.tryParse('${conf['baseUrl'] ?? ''}');
-      if (url == null || !const {'127.0.0.1', 'localhost', '::1'}.contains(url.host)) continue;
-      final port = url.hasPort ? url.port : (url.scheme == 'https' ? 443 : 80);
-      final seen = <String>{};
-      final models = conf['models'];
-      for (final m in models is List ? models : const []) {
-        final id = m is Map ? '${m['id'] ?? ''}' : '$m';
-        if (!_piName.hasMatch(id) || _notChat.hasMatch(id) || !seen.add(id)) continue;
-        local.add((provider: provider, model: id, host: url.host, port: port));
-      }
-    }
-  }
-  final settings = read('settings.json');
-  final provider = settings?['defaultProvider'], model = settings?['defaultModel'];
-  return (
-    local: local,
-    provider: provider is String && _piName.hasMatch(provider) ? provider : null,
-    model: model is String && _piName.hasMatch(model) ? model : null,
-  );
-}
-
-/// A loopback model server model's helper id: `pi:<provider>/<model>`.
-String localHelperId(LocalModel m) => 'pi:${m.provider}/${m.model}';
+/// pi's configuration (`~/.pi/agent/models.json` and `settings.json`) via `maprisma_core_kit`.
+({List<kit.LocalModel> local, String? provider, String? model}) piModels(Session session) =>
+    kit.piModels(session.home);
 
 const askTask = 'ask-ai';
 const maxQueries = 5, maxPicks = 3, maxSearchResults = 25, maxManageSteps = 20;
@@ -386,11 +227,11 @@ Future<List<Map<String, dynamic>>> helperStates(
         },
     // Every chat model of pi's loopback model servers, on its own, with the server's
     // address. No locality promise: pi is an AI agent and any server may pass a question on.
-    for (final m in pi?.local ?? const <LocalModel>[])
+    for (final m in pi?.local ?? const <kit.LocalModel>[])
       // pi's default model is the "pi" entry already.
       if (!(m.provider == pi!.provider && m.model == pi.model))
         {
-          'command': localHelperId(m),
+          'command': kit.localHelperId(m),
           'name': 'pi · ${m.model}',
           'installed': true,
           'signed_in': true,
@@ -596,39 +437,8 @@ String picksPrompt({
     'the AUR. GitHub entries without installable=true can be opened as repositories, not installed. No picks when nothing fits.\n'
     '${_language(language)}';
 
-/// The first JSON object in an answer (agents may wrap it in prose or ```).
-Map<String, dynamic>? firstJson(String text) {
-  for (var start = text.indexOf('{'); start >= 0; start = text.indexOf('{', start + 1)) {
-    var depth = 0;
-    var inString = false;
-    for (var i = start; i < text.length; i++) {
-      final c = text[i];
-      if (inString) {
-        if (c == r'\') {
-          i++;
-        } else if (c == '"') {
-          inString = false;
-        }
-      } else if (c == '"') {
-        inString = true;
-      } else if (c == '{') {
-        depth++;
-      } else if (c == '}') {
-        depth--;
-        if (depth == 0) {
-          try {
-            final value = jsonDecode(text.substring(start, i + 1));
-            if (value is Map<String, dynamic>) return value;
-          } on FormatException {
-            break;
-          }
-          break;
-        }
-      }
-    }
-  }
-  return null;
-}
+/// The first JSON object in an answer (agents may wrap it in prose or ```), via `maprisma_core_kit`.
+Map<String, dynamic>? firstJson(String text) => kit.extractJsonObject(text);
 
 String _line(Object? value, [int limit = 300]) {
   if (value is! String) return '';
@@ -808,36 +618,20 @@ Map<String, dynamic> checkPicks(Map<String, dynamic>? answer, List<Map> found, S
 
 // --- running a helper ------------------------------------------------------------------
 
-/// One run of a helper: the prompt on stdin, in a private work folder, bounded
-/// in time and output; logged in the plugins' shared run log.
+/// One run of a helper, backed by `maprisma_core_kit`'s hardened [kit.AskRunner] (setsid -w,
+/// prlimit --fsize, bubblewrap jail for Codex, 0700 work dir, netlink port trust) and logged in
+/// the plugins' shared run log.
 final class AskRunner {
   AskRunner(this.session, {this.timeout = askTimeout});
   final Session session;
-
-  /// The deadline for the whole request: the helper, its children and the draining of its output.
   final Duration timeout;
-  Process? _running;
-  var _grouped = false;
+
+  kit.AskRunner? _active;
+  var _cancelled = false;
 
   void cancel() {
-    final process = _running;
-    if (process != null) _kill(process, _grouped, ProcessSignal.sigterm);
-  }
-
-  /// The helper and every process it started in its group (it leads its own,
-  /// see [_setsid]); without setsid only the helper itself.
-  static void _kill(Process process, bool grouped, ProcessSignal signal) {
-    if (!(grouped && Posix.instance.killGroup(process.pid, signal))) process.kill(signal);
-  }
-
-  /// util-linux setsid at its system path (never looked up on PATH): the
-  /// helper then leads a new session and process group, so a kill reaches
-  /// the children it starts too.
-  static String? _setsid() {
-    for (final path in const ['/usr/bin/setsid', '/bin/setsid']) {
-      if (Posix.instance.executable(path)) return path;
-    }
-    return null;
+    _cancelled = true;
+    _active?.cancel();
   }
 
   Future<String> run(
@@ -846,163 +640,99 @@ final class AskRunner {
     List<({String provider, String model})> piOnline = const [],
     bool web = false,
   }) async {
-    // `pi:<provider>/<model>`: one of pi's loopback model servers' models (only one it lists now).
     final base = command.startsWith('pi:') ? 'pi' : command;
     final helper = helpers.firstWhere((h) => h.command == base, orElse: () => throw StateError('unknown helper'));
     if (web && base != 'claude') throw StateError('web search requires Claude Code');
-    final binary = await findHelperCommand(helper.argv.first, session.home, session.environment);
-    if (binary == null) throw StateError('not installed');
-    final catalog = helper.catalog;
-    // A catalog helper reads the prompt from stdin only, never from argv (which /proc shows).
-    final extra = <String>[];
-    if (base == 'pi') {
-      final pi = piModels(session);
-      final LocalModel? local = command == 'pi'
-          ? pi.local.where((m) => m.provider == pi.provider && m.model == pi.model).firstOrNull
-          : pi.local.where((m) => localHelperId(m) == command).firstOrNull;
-      final online = command == 'pi' || local != null
-          ? null
-          : piOnline.where((m) => 'pi:${m.provider}/${m.model}' == command).firstOrNull;
-      if (command != 'pi' && local == null && online == null) throw StateError('unknown helper');
-      if (local != null) {
-        await requireModelServer(local);
-        extra.addAll(['--offline', '--provider', local.provider, '--model', local.model]);
-      } else if (online != null) {
-        extra.addAll(['--provider', online.provider, '--model', online.model]);
-      }
-    }
-    if (base == 'hermes') {
-      final local = hermesModel(session).local;
-      if (local != null) await requireModelServer(local);
-    }
-    final work = p.join(session.home, '.cache/maprisma-launcher/ask');
-    Directory(work).createSync(recursive: true);
-    Process.runSync('chmod', ['700', work]);
-    final answerFile = p.join(work, 'answer-$pid.txt');
-    void removeAnswer() {
-      try {
-        File(answerFile).deleteSync();
-      } on FileSystemException {
-        // none
-      }
-    }
 
-    removeAnswer();
-    final List<String> argv;
-    if (catalog != null) {
-      try {
-        argv = catalogAskArgv(catalog, binary);
-      } on ArgumentError {
-        throw StateError('this helper cannot read the question from stdin');
-      }
-    } else {
-      argv = [
-        binary,
-        for (final a in helper.argv.skip(1)) a == '{answer}' ? answerFile : a,
-        ...extra,
-      ];
-    }
-    final formatHelper =
-        catalog ??
-        (
-          id: helper.command,
-          name: helper.name,
-          command: helper.argv.first,
-          argv: helper.argv,
-          stdin: true,
-          verified: helper.verified,
-        );
-    if (web) {
-      argv[argv.indexOf('--tools') + 1] = 'WebSearch,WebFetch';
-      argv.addAll(['--allowedTools', 'WebSearch,WebFetch']);
-    }
+    _cancelled = false;
+    kit.AskRunner? runner;
     var ok = false;
     var result = '';
     try {
-      // setsid -w: the helper leads its own process group (setsid execs it in
-      // place, so its pid is the group's id) and the exit code is the helper's.
-      final setsid = _setsid();
-      final process = _running = await Process.start(
-        setsid ?? argv.first,
-        [if (setsid != null) ...['-w', '--', argv.first], ...argv.sublist(1)],
-        workingDirectory: work,
-        environment: session.environment,
-        includeParentEnvironment: false,
-      );
-      final grouped = _grouped = setsid != null;
-      // Its output is read from the start (a full pipe must not stall it);
-      // the question goes to stdin, and
-      // a helper that exits early (a broken pipe) is not an error by itself.
-      final out = BytesBuilder(copy: false);
-      final outSub = process.stdout.listen((chunk) {
-        if (out.length < maxAnswerBytes) out.add(chunk);
-      });
-      final errSub = process.stderr.listen((_) {});
-      final drained = Future.wait([outSub.asFuture<void>(), errSub.asFuture<void>()]);
-      process.stdin.done.ignore();
-      try {
-        process.stdin.add(catalogAskStdin(prompt, helper: formatHelper));
-      } on Object {
-        // It went away; its exit code says how.
-      }
-      unawaited(process.stdin.close().catchError((_) {}));
-      // One deadline for the whole request: the helper's exit and the end of
-      // both of its output streams. A child that keeps them open cannot keep
-      // the request waiting: whatever the helper left in its group is killed
-      // once it exits, and on the deadline the group is killed and both
-      // streams are cancelled, so run() always completes.
-      final int code;
-      try {
-        code = await () async {
-          final code = await process.exitCode;
-          if (grouped) Posix.instance.killGroup(process.pid, ProcessSignal.sigkill);
-          await drained;
-          return code;
-        }().timeout(timeout);
-      } on TimeoutException {
-        _kill(process, grouped, ProcessSignal.sigkill);
-        outSub.cancel().ignore();
-        errSub.cancel().ignore();
-        throw TimeoutException('The helper took too long.');
-      }
-      if (code != 0) throw StateError('The helper stopped ($code).');
-      final hasAnswer = helper.argv.contains('{answer}') &&
-          FileSystemEntity.typeSync(answerFile, followLinks: false) != FileSystemEntityType.notFound;
-      final answerBytes = hasAnswer ? Posix.instance.readRegular(answerFile, maxAnswerBytes, follow: false) : null;
-      if (hasAnswer && answerBytes == null) {
-        throw StateError('The helper answer file is not a regular file within the size limit.');
-      }
-      var text = utf8.decode(answerBytes ?? out.takeBytes(), allowMalformed: true);
-      if (catalogAskFormat(formatHelper) == 'stream-json') {
-        try {
-          text = catalogAskAnswer(formatHelper, text);
-        } on FormatException {
-          throw StateError('no answer');
+      List<kit.Helper>? customHelpers;
+      var targetId = command;
+      if (base == 'pi') {
+        final pi = piModels(session);
+        final kit.LocalModel? local = command == 'pi'
+            ? pi.local.where((m) => m.provider == pi.provider && m.model == pi.model).firstOrNull
+            : pi.local.where((m) => kit.localHelperId(m) == command).firstOrNull;
+        final online = command == 'pi' || local != null
+            ? null
+            : piOnline.where((m) => 'pi:${m.provider}/${m.model}' == command).firstOrNull;
+        if (command != 'pi' && local == null && online == null) throw StateError('unknown helper');
+        if (local != null) {
+          await requireModelServer(local);
+        } else if (online != null) {
+          final piBase = kit.ownAskHelpers(appName: 'Maprisma Launcher').firstWhere((h) => h.id == 'pi');
+          customHelpers = [
+            (
+              id: 'pi',
+              name: piBase.name,
+              argv: [...piBase.argv, '--provider', online.provider, '--model', online.model],
+              files: piBase.files,
+              env: piBase.env,
+              login: piBase.login,
+              note: piBase.note,
+              jail: piBase.jail,
+              web: piBase.web,
+              catalog: piBase.catalog,
+              verified: piBase.verified,
+            ),
+          ];
+          targetId = 'pi';
         }
+      } else if (base == 'hermes') {
+        final local = hermesModel(session).local;
+        if (local != null) await requireModelServer(local);
+      } else if (base == 'agy') {
+        final agyCatalog = (
+          id: 'agy',
+          name: 'Antigravity',
+          command: 'agy',
+          argv: _agyHelper.argv,
+          stdin: true,
+          verified: true,
+        );
+        customHelpers = [kit.catalogAskHelper(agyCatalog)];
+      } else if (helper.catalog != null) {
+        customHelpers = [kit.catalogAskHelper(helper.catalog!)];
       }
+
+      if (_cancelled) throw StateError('cancelled');
+      final env = Map<String, String>.of(session.environment);
+      if ((env['PATH'] ?? '').isEmpty) env['PATH'] = '/usr/bin:/bin';
+      runner = _active = kit.AskRunner(
+        home: session.home,
+        environment: env,
+        tempPrefix: 'maprisma-launcher-ask-',
+        appName: 'Maprisma Launcher',
+        helpers: customHelpers,
+        enableDirectLocalLlm: false,
+      );
+      final text = await runner.run(targetId, prompt, timeout: timeout, web: web);
       ok = true;
       result = 'answered';
       return text;
+    } on kit.AskError catch (e) {
+      result = e.message;
+      if (e.message == 'no answer in time') throw TimeoutException('The helper took too long.');
+      throw StateError(e.message);
     } catch (error) {
       result = '$error';
       rethrow;
     } finally {
-      _running = null;
-      removeAnswer();
+      if (identical(_active, runner)) _active = null;
       recordRun(base, ok, result);
     }
   }
 
-  /// The model server pi or Hermes is set to must answer on its port; one that is down is
-  /// an error ("Ollama is not running."). Nothing is ever started for a question: no
-  /// `ollama.service`, `llama-server.service` or any other unit.
-  Future<void> requireModelServer(LocalModel m) async {
-    try {
-      final socket = await Socket.connect(m.host, m.port, timeout: const Duration(milliseconds: 500));
-      socket.destroy();
+  /// Ensures [m]'s loopback model server is already listening and trusted; never starts a server.
+  Future<void> requireModelServer(kit.LocalModel m) async {
+    if (kit.localHosts.contains(m.host) && await kit.portOpen(m.host, m.port)) {
+      if (kit.portIsTrusted(m.port) != true) {
+        throw StateError('port ${m.port} is not your model server: not used');
+      }
       return;
-    } on Object {
-      // Down: said below.
     }
     throw StateError(modelServerDown(m));
   }
