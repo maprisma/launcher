@@ -3,7 +3,7 @@ description: Maprisma Launcher's core in pure Dart (scan, groups, shortcuts, des
 publish_to: none
 version: 0.1.0
 environment:
-  sdk: '>=3.8.0 <4.0.0'
+  sdk: ^3.9.0
 dependencies:
   ffi: ^2.2.0
   collection: ^1.19.1
@@ -15,8 +15,9 @@ dependencies:
   maprisma_core_kit:
     git:
       url: https://github.com/maprisma/maprisma-kit.git
-      ref: 1ba01ed20b111e85f18df3008d8efe2acc151e88 # v0.4.1
       path: packages/maprisma_core_kit
+      tag_pattern: v{{version}}
+    version: ^0.5.0
 dev_dependencies:
   test: ^1.29.0
   lints: ^6.0.0
