@@ -36,6 +36,8 @@ DYNAMIC = [
     # Shared maprisma_ui strings translated via tr() (MicButton, windowStyleChoices).
     "Dictate", "Stop and insert", "Listening…", "Dictation is not available: {0}",
     "Solid", "Transparent", "Glassy (blurred)", "Follow the desktop",
+    # App Skin names: maprisma_ui's skinLabel(skin, tr) passes them through tr().
+    "Native", "Synthwave", "Cozy", "Terminal", "Disco", "Zen",
 ]
 
 _STR = r"""(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")"""
