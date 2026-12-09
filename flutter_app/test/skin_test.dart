@@ -52,8 +52,13 @@ void main() {
     // red/green/orange/yellow are no skin colours: replaced, the desktop's are gone.
     const desktop = {
       'background': '#ffffff', 'foreground': '#111111', 'accent': '#3584e4', 'muted': '#777777', 'selection': '#ccddee',
-      'red': '#c01c28', 'green': '#26a269', 'orange': '#e66100', 'yellow': '#c88d00',
+      'red': '#c01c28', 'green': '#26a269', 'orange': '#e66100', 'yellow': '#f6d32d',
     };
+    // Sanity: unskinned, this palette's own marks and red are used (else the test can't see a leak).
+    final plain = appTheme(Brightness.light, desktop, 10).extension<MarkColors>()!;
+    expect(plain.running, isNot(const Color(0xff3a944a)));
+    Color? border(InputBorder? b) => (b as OutlineInputBorder?)?.borderSide.color;
+    expect(border(appTheme(Brightness.light, desktop, 10).inputDecorationTheme.errorBorder), const Color(0xffc01c28));
     for (final id in appSkins.skip(1)) {
       final app = appTheme(Brightness.light, desktop, 10, skin: id);
       final expected = applySkinToTheme(appTheme(Brightness.light, skinStyle(id)!.desktopColors(extended: false), 10), id);
@@ -61,7 +66,9 @@ void main() {
       final ma = app.extension<MarkColors>()!, mb = expected.extension<MarkColors>()!;
       expect([ma.running, ma.update, ma.fresh], [mb.running, mb.update, mb.fresh], reason: id);
       expect([ma.running, ma.update, ma.fresh], const [Color(0xff3a944a), Color(0xffed5b00), Color(0xffc88800)], reason: id);
-      expect(app.colorScheme.error, isNot(const Color(0xffc01c28)), reason: id);
+      expect(border(app.inputDecorationTheme.errorBorder), border(expected.inputDecorationTheme.errorBorder), reason: id);
+      expect(border(app.inputDecorationTheme.focusedErrorBorder), border(expected.inputDecorationTheme.focusedErrorBorder), reason: id);
+      expect(border(app.inputDecorationTheme.errorBorder), isNot(const Color(0xffc01c28)), reason: id);
     }
   });
 
