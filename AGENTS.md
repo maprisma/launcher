@@ -1,4 +1,4 @@
-# Maprisma Launcher: notes for agents (Claude, Antigravity)
+# Maprisma Launcher: notes for agents
 
 - **Installing for Uwe to test: only `tools/install-local`** (builds the release, stops every running copy
   by its real program path, refuses while the app's terminal runs a command, unpacks into a fresh folder and
@@ -12,5 +12,5 @@
   in flutter_app, `python3 -I -B tools/i18n.py --check`) before publishing.
   Live-machine oracle checks run only with `MAPRISMA_LIVE_TESTS=1`; the default suite uses synthetic data or skips them.
 - New interface texts: `tr()`, translations in `i18n/extra.json` (7 languages), then `python3 -I -B tools/i18n.py`.
-- Every core route is listed in `docs/protocol.md`; progress in `docs/plan.md`; reviews in `docs/reviews/`.
+- Every core route is listed in `docs/protocol.md`; progress in `docs/plan.md`; reviews in `docs/reviews/` (run read-only reviews with Antigravity; do not use Claude or Codex for reviews).
 - Nothing is pushed or published without Uwe's OK.
