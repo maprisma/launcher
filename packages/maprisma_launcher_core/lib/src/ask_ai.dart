@@ -124,13 +124,14 @@ List<Helper> get ownHelpers {
 /// pi's usable models right now (`pi --list-models`: signed-in providers and
 /// local ones), bounded; speech and the like left out.
 Future<List<({String provider, String model})>?> piListedModels(Session session) async {
-  final pi = await findHelperCommand('pi', session.home, session.environment);
+  final env = kit.effectiveHelperEnvironment(session.environment, home: session.home);
+  final pi = await findHelperCommand('pi', session.home, env);
   if (pi == null) return const [];
   final out = await readBoundedText(
     [pi, '--list-models'],
     maxBytes: 256 * 1024,
     timeout: const Duration(seconds: 5),
-    environment: session.environment,
+    environment: env,
     includeParentEnvironment: false,
   );
   if (out == null) return null; // Not read now: the caller keeps what it had.
@@ -178,21 +179,51 @@ const maxAnswerBytes = 256 * 1024;
 /// mise ([findHelperCommand]). Every own helper is listed (installed or not,
 /// for the sign-up hints); a catalog helper only when installed, and then it
 /// counts as signed in (only an Ask can tell).
+/// Tests only: override loopback port trust in [helperStates] so unit tests do
+/// not pick up live host model servers (e.g. llama-server on :8080).
+bool? Function(int port)? debugTrustLocalPort;
+
 Future<List<Map<String, dynamic>>> helperStates(
   Session session, {
   List<({String provider, String model})> piOnline = const [],
+  bool includeDirectLocalServers = true,
+  List<kit.DirectLocalServer> localServers = kit.directLocalServers,
+  bool? Function(int port)? trustPort,
+  Duration probeTimeout = kit.localProbeTimeout,
 }) async {
+  final env = kit.effectiveHelperEnvironment(session.environment, home: session.home);
   final all = helpers;
   final commands = {for (final h in all) h.argv.first}.toList();
+  final directFuture = includeDirectLocalServers
+      ? kit.discoverDirectLocalModels(
+          servers: localServers,
+          trustPort: trustPort ?? debugTrustLocalPort,
+          timeout: probeTimeout,
+          appName: 'Maprisma Launcher',
+        )
+      : Future.value(const <Map<String, dynamic>>[]);
   final paths = await Future.wait([
-    for (final c in commands) findHelperCommand(c, session.home, session.environment),
+    for (final c in commands) findHelperCommand(c, session.home, env),
   ]);
+  final directLocal = await directFuture;
   final found = {for (var i = 0; i < commands.length; i++) commands[i]: paths[i]};
   final pi = found['pi'] != null ? piModels(session) : null;
   final hermes = found['hermes'] != null ? hermesModel(session) : null;
   final piDefaultServer = pi?.local.where((m) => m.provider == pi.provider && m.model == pi.model).firstOrNull;
   final piLocalDefault = piDefaultServer != null;
   return [
+    for (final s in directLocal)
+      {
+        'command': s['id'],
+        'name': s['name'],
+        'installed': true,
+        'signed_in': true,
+        'model_server': true,
+        if (s['address'] != null) 'address': s['address'],
+        'login': '',
+        'verified': true,
+        'note': s['note'] ?? '',
+      },
     for (final h in all)
       if ((h.command != 'pi' || pi != null) && (h.catalog == null || found[h.argv.first] != null))
         {
@@ -210,7 +241,7 @@ Future<List<Map<String, dynamic>>> helperStates(
               h.catalog != null ||
               (h.command == 'pi' && piLocalDefault) ||
               (h.command == 'hermes' && hermes?.local != null) ||
-              h.env.any((e) => (session.environment[e] ?? '').isNotEmpty) ||
+              h.env.any((e) => (env[e] ?? '').isNotEmpty) ||
               h.files.any((f) => FileSystemEntity.typeSync(p.join(session.home, f)) != FileSystemEntityType.notFound),
           // pi or Hermes with a model server on a loopback address: still an AI agent, and no
           // locality promise (any server may pass a question on); its address is shown.
@@ -640,8 +671,13 @@ final class AskRunner {
     List<({String provider, String model})> piOnline = const [],
     bool web = false,
   }) async {
-    final base = command.startsWith('pi:') ? 'pi' : command;
-    final helper = helpers.firstWhere((h) => h.command == base, orElse: () => throw StateError('unknown helper'));
+    final direct = kit.parseDirectLocalHelper(command);
+    final base = direct != null
+        ? direct.$1.idPrefix
+        : (command.startsWith('pi:') ? 'pi' : command);
+    final helper = direct != null
+        ? null
+        : helpers.firstWhere((h) => h.command == base, orElse: () => throw StateError('unknown helper'));
     if (web && base != 'claude') throw StateError('web search requires Claude Code');
 
     _cancelled = false;
@@ -651,7 +687,9 @@ final class AskRunner {
     try {
       List<kit.Helper>? customHelpers;
       var targetId = command;
-      if (base == 'pi') {
+      if (direct != null) {
+        // Direct loopback model server (llama-server, LM Studio, Ollama): handled by kit.AskRunner.
+      } else if (base == 'pi') {
         final pi = piModels(session);
         final kit.LocalModel? local = command == 'pi'
             ? pi.local.where((m) => m.provider == pi.provider && m.model == pi.model).firstOrNull
@@ -694,12 +732,12 @@ final class AskRunner {
           verified: true,
         );
         customHelpers = [kit.catalogAskHelper(agyCatalog)];
-      } else if (helper.catalog != null) {
+      } else if (helper!.catalog != null) {
         customHelpers = [kit.catalogAskHelper(helper.catalog!)];
       }
 
       if (_cancelled) throw StateError('cancelled');
-      final env = Map<String, String>.of(session.environment);
+      final env = kit.effectiveHelperEnvironment(session.environment, home: session.home);
       if ((env['PATH'] ?? '').isEmpty) env['PATH'] = '/usr/bin:/bin';
       runner = _active = kit.AskRunner(
         home: session.home,
@@ -707,7 +745,7 @@ final class AskRunner {
         tempPrefix: 'maprisma-launcher-ask-',
         appName: 'Maprisma Launcher',
         helpers: customHelpers,
-        enableDirectLocalLlm: false,
+        enableDirectLocalLlm: direct != null,
       );
       final text = await runner.run(targetId, prompt, timeout: timeout, web: web);
       ok = true;

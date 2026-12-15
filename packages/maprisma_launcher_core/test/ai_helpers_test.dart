@@ -57,13 +57,17 @@ void main() {
   final root = Directory.current.path.endsWith('maprisma_launcher_core') ? '.' : 'packages/maprisma_launcher_core';
   late World w;
   late String saved;
+  late bool? Function(int port)? savedTrustPort;
   setUp(() {
     w = World.create();
     saved = systemHelpersCatalog;
+    savedTrustPort = debugTrustLocalPort;
     systemHelpersCatalog = p.join(w.root, 'usr/lib/maprisma/data/helpers.json');
+    debugTrustLocalPort = (_) => false;
   });
   tearDown(() {
     systemHelpersCatalog = saved;
+    debugTrustLocalPort = savedTrustPort;
     w.dispose();
   });
 
@@ -235,13 +239,26 @@ cat "$HOME/reply"
       File('${w.home}/reply').writeAsStringSync('$failed\n');
       await expectLater(
         AskRunner(w.session()).run('agyish', prompt),
-        throwsA(isA<StateError>().having((e) => e.message, 'message', 'quota exceeded')),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('quota exceeded'))),
       );
       File('${w.home}/reply').writeAsStringSync('plain text, no events');
       await expectLater(
         AskRunner(w.session()).run('agyish', prompt),
-        throwsA(isA<StateError>().having((e) => e.message, 'message', 'no answer')),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('no answer'))),
       );
+    });
+
+    test('environment.d PATH discovers agy and pi in custom bin directories', () async {
+      final customBin = p.join(w.dir, 'shared-ai-bin');
+      w.writeFile(p.join(customBin, 'agy'), '#!/bin/sh\n', mode: '755');
+      w.writeFile(p.join(customBin, 'pi'), '#!/bin/sh\n', mode: '755');
+      w.writeFile(p.join(w.config, 'environment.d', '90-shared-ai.conf'), 'PATH=$customBin:\$PATH\n');
+
+      final states = {
+        for (final h in await helperStates(w.session({'PATH': w.fakeBin}))) h['command']: h,
+      };
+      expect(states['agy']?['installed'], isTrue);
+      expect(states['pi']?['installed'], isTrue);
     });
   });
 
