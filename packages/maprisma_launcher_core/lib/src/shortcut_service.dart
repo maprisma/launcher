@@ -33,6 +33,10 @@ abstract class ShortcutBackend {
 
   /// Write the state to the desktop and save it; throws ServiceError.
   Future<void> save(Map<String, dynamic> state, {void Function()? beforeChange});
+
+  /// Saved launcher shortcuts that are not currently active on this desktop,
+  /// keyed by `'$appId\x00${comboId(combo)}'` (`'unregistered'` or `'stale'`).
+  Future<Map<String, String>> shortcutIssues(Map<String, dynamic> state) async => const {};
 }
 
 /// Bounded `program args…`: stdout, or null when it fails.
@@ -97,6 +101,36 @@ final class GnomeBackend implements ShortcutBackend {
   /// when it asks for one; an argv entry as it is. The reference ran its
   /// bounded Python helper here; there is no Python on the target system.
   String command(List<String> launch, String action) => shortcutCommand(session, launch, action);
+
+  @override
+  Future<Map<String, String>> shortcutIssues(Map<String, dynamic> state) async {
+    final live = <({String accel, String command})>[];
+    for (final path in await settings.customPaths()) {
+      if (!path.startsWith(customBase) || !path.substring(customBase.length).startsWith(ownPrefix)) continue;
+      final values = await settings.readCustom(path);
+      final accel = values['binding'] ?? '';
+      if (accel.isNotEmpty) {
+        live.add((accel: accel, command: values['command'] ?? ''));
+      }
+    }
+    final issues = <String, String>{};
+    for (final MapEntry(key: appId, value: entry) in (state['apps'] as Map<String, dynamic>).entries) {
+      final launch = (entry['launch'] as List).cast<String>();
+      for (final combo in entry['shortcuts'] as List) {
+        final keyId = '$appId\x00${comboId(combo)}';
+        try {
+          final expectedAccel = accelerator(combo);
+          final expectedCmd = command(launch, combo['action'] as String? ?? '');
+          final matching = [for (final item in live) if (sameAccel(item.accel, expectedAccel)) item];
+          if (matching.any((item) => item.command == expectedCmd)) continue;
+          issues[keyId] = matching.isNotEmpty ? 'stale' : 'unregistered';
+        } on ServiceError {
+          issues[keyId] = 'unregistered';
+        }
+      }
+    }
+    return issues;
+  }
 
 
   @override
@@ -296,6 +330,57 @@ final class HyprBackend implements ShortcutBackend {
     );
   }
 
+  @override
+  Future<Map<String, String>> shortcutIssues(Map<String, dynamic> state) async {
+    final issues = <String, String>{};
+    final mainText = _read(mainFile);
+    final luaText = _read(luaFile);
+    final required = mainText != null && mainText.contains(requireLine);
+    final hyprctl = session.which('hyprctl');
+    final rawBinds = hyprctl == null ? null : await run([hyprctl, 'binds']);
+    final live = rawBinds == null ? null : parseLiveBinds(rawBinds);
+    for (final MapEntry(key: appId, value: entry) in (state['apps'] as Map<String, dynamic>).entries) {
+      final launch = (entry['launch'] as List).cast<String>();
+      for (final combo in entry['shortcuts'] as List) {
+        final keyId = '$appId\x00${comboId(combo)}';
+        if (!required || luaText == null) {
+          issues[keyId] = 'unregistered';
+          continue;
+        }
+        if ((combo['then'] ?? '') != '') continue;
+        if (live != null) {
+          final mask = modmask(combo);
+          final key = (combo['key'] as String).toLowerCase();
+          if (!live.any((b) => b['mask'] == mask && b['key'] == key)) {
+            issues[keyId] = 'unregistered';
+            continue;
+          }
+        }
+        try {
+          final singleLua = renderLua(
+            {
+              'apps': {
+                appId: {'name': entry['name'], 'launch': launch, 'shortcuts': [combo], 'disabled': const []},
+              },
+            },
+            desktopArg,
+            plainCommand: omarchy ? null : plainCommand,
+          );
+          final bindLine = singleLua
+              .split('\n')
+              .where((l) => l.startsWith('hl.bind(') || l.startsWith('o.bind(') || l.startsWith('bind ='))
+              .firstOrNull;
+          if (bindLine != null && !luaText.contains(bindLine)) {
+            issues[keyId] = 'stale';
+          }
+        } on ServiceError {
+          issues[keyId] = 'unregistered';
+        }
+      }
+    }
+    return issues;
+  }
+
   /// uwsm_desktop_arg: uwsm-app warns about desktop file names that are no
   /// valid Desktop Entry ID (Omarchy's "Google Maps.desktop"); such entries
   /// are launched through a symlink with a valid name in a private folder.
@@ -447,6 +532,7 @@ final class ShortcutService {
   final ConfigStore store;
   ShortcutBindings? _bindings;
   Map<String, dynamic>? _state;
+  Map<String, String>? _issues;
   Future<void> _queue = Future.value();
 
   /// One write at a time: two quick clicks must not interleave their reads.
@@ -471,12 +557,13 @@ final class ShortcutService {
 
   Map<String, dynamic> _loadState() => backend!.clean(store.readJson(stateFile, cap: 1024 * 1024));
 
-  Future<(Map<String, dynamic>, ShortcutBindings)> _snapshot({bool fresh = false}) async {
-    if (fresh || _bindings == null || _state == null) {
+  Future<(Map<String, dynamic>, ShortcutBindings, Map<String, String>)> _snapshot({bool fresh = false}) async {
+    if (fresh || _bindings == null || _state == null || _issues == null) {
       _state = _loadState();
       _bindings = await backend!.snapshot(_state!, defaultMods());
+      _issues = await backend!.shortcutIssues(_state!);
     }
-    return (_state!, _bindings!);
+    return (_state!, _bindings!, _issues!);
   }
 
   static List<String> mods(Object? value) {
@@ -555,7 +642,7 @@ final class ShortcutService {
     final chosen = mods(params['mods'] ?? const []);
     final picked = action(app, params['action']);
     final editing = _editing(app, params['editing']);
-    final (state, bindings) = await _snapshot(fresh: params['fresh'] == true);
+    final (state, bindings, issues) = await _snapshot(fresh: params['fresh'] == true);
     final id = shortcutAppKey(app);
     final entry = _entry(state, id);
     final externals = bindings.externalShortcuts(app);
@@ -569,6 +656,7 @@ final class ShortcutService {
           'action': combo['action'] ?? '',
           'replaces': combo['replaces'] ?? '',
           'duplicate': externals.any((b) => comboId(b['combo']) == comboId(combo) && b['action'] == (combo['action'] ?? '')),
+          if (issues['$id\x00${comboId(combo)}'] case final issue?) 'issue': issue,
         },
       for (final bind in externals)
         if (!disabledIds.contains(comboId(bind['combo'])) && !owned.contains(comboId(bind['combo'])))
@@ -623,6 +711,7 @@ final class ShortcutService {
       throw ServiceError('not_applied', '$e'.split('\n').first);
     } finally {
       _bindings = null;
+      _issues = null;
     }
     return {'saved': true};
   }
@@ -655,7 +744,7 @@ final class ShortcutService {
     if ((combo['mods'] as List).isEmpty) throw ServiceError('bad_params');
     final picked = action(app, params['action']);
     final editing = _editing(app, params['editing']);
-    final (state0, bindings) = await _snapshot(fresh: true);
+    final (state0, bindings, _) = await _snapshot(fresh: true);
     final (level, owner) = classifyPage(bindings, combo, app, picked, editing);
     if (level == levelSame) throw ServiceError('refused', 'same');
     final state = _copy(state0);
@@ -705,7 +794,7 @@ final class ShortcutService {
   Future<Map<String, dynamic>> remove(Map app, Map<String, dynamic> params, {void Function()? beforeChange}) => _locked(() async {
     await _writable();
     final cid = comboId(anyCombo(params['combo']));
-    final (state0, _) = await _snapshot(fresh: true);
+    final (state0, _, _) = await _snapshot(fresh: true);
     final state = _copy(state0);
     final entry = _appEntry(state, app);
     final before = (entry['shortcuts'] as List).length;
@@ -718,7 +807,7 @@ final class ShortcutService {
   Future<Map<String, dynamic>> disable(Map app, Map<String, dynamic> params, {void Function()? beforeChange}) => _locked(() async {
     await _writable();
     final cid = comboId(anyCombo(params['combo']));
-    final (state0, bindings) = await _snapshot(fresh: true);
+    final (state0, bindings, _) = await _snapshot(fresh: true);
     final bind = bindings.externalShortcuts(app).where((b) => comboId(b['combo']) == cid).firstOrNull;
     if (bind == null) throw ServiceError('not_found');
     final state = _copy(state0);
@@ -730,11 +819,18 @@ final class ShortcutService {
   Future<Map<String, dynamic>> restore(Map app, Map<String, dynamic> params, {void Function()? beforeChange}) => _locked(() async {
     await _writable();
     final cid = comboId(anyCombo(params['combo']));
-    final (state0, _) = await _snapshot(fresh: true);
+    final (state0, _, _) = await _snapshot(fresh: true);
     final state = _copy(state0);
     final entry = _appEntry(state, app);
     entry['disabled'] = [for (final c in entry['disabled'] as List) if (comboId(c) != cid) c];
     return _commit(state, beforeChange);
+  });
+
+  /// Re-apply all saved shortcuts to the current desktop.
+  Future<Map<String, dynamic>> sync({void Function()? beforeChange}) => _locked(() async {
+    await _writable();
+    final (state0, _, _) = await _snapshot(fresh: true);
+    return _commit(_copy(state0), beforeChange);
   });
 
   /// Every shortcut that opens each of [apps] now, of any source (the
@@ -744,7 +840,7 @@ final class ShortcutService {
   Future<Map<String, List<String>>> allLabels(Map<String, Map> apps) async {
     try {
       if (backend == null || !await backend!.available()) return const {};
-      final (state, bindings) = await _snapshot();
+      final (state, bindings, _) = await _snapshot();
       final owned = ownedIds(state);
       final result = <String, List<String>>{};
       for (final MapEntry(:key, :value) in apps.entries) {

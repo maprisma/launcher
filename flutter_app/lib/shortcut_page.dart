@@ -296,6 +296,8 @@ class ShortcutPageState extends State<ShortcutPage> {
 
   Future<void> turnOn(Map s) => _commit('shortcuts.restore', {'combo': _combo(s)}, trf('✓ {0} is on again.', [s['label']]));
 
+  Future<void> reassign() => _commit('shortcuts.sync', const {}, trf('✓ Reassigned shortcuts on {0}.', [desktop]));
+
   /// start_change_shortcut: the Add controls pick a new key for it.
   Future<void> change(Map s) async {
     setState(() {
@@ -405,8 +407,18 @@ class ShortcutPageState extends State<ShortcutPage> {
     );
   }
 
-  Widget _row(Map s, {required String note, required String tag, required Widget button, VoidCallback? onChange, bool dim = false}) {
+  Widget _row(
+    Map s, {
+    required String note,
+    required String tag,
+    required Widget button,
+    VoidCallback? onChange,
+    Widget? extra,
+    bool warning = false,
+    bool dim = false,
+  }) {
     final scheme = Theme.of(context).colorScheme;
+    final marks = markColors(context);
     final changing = editing != null && onChange != null && editing!['label'] == s['label'];
     String plain(Object? label) => '$label'.toLowerCase().replaceAll(RegExp(r'\s'), '');
     final marked = !changing && (widget.highlight ?? '').isNotEmpty && plain(s['label']) == plain(widget.highlight);
@@ -415,12 +427,18 @@ class ShortcutPageState extends State<ShortcutPage> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(cornerSizes(context).control),
-        color: marked ? scheme.errorContainer.withValues(alpha: .35) : null,
+        color: marked
+            ? scheme.errorContainer.withValues(alpha: .35)
+            : warning
+            ? marks.update.withValues(alpha: .10)
+            : null,
         border: Border.all(
           color: changing
               ? scheme.primary
               : marked
               ? scheme.error
+              : warning
+              ? marks.update
               : scheme.outlineVariant.withValues(alpha: .5),
         ),
       ),
@@ -434,14 +452,31 @@ class ShortcutPageState extends State<ShortcutPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    caps('${s['label']}', dim: dim),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (warning) ...[
+                          Icon(Icons.warning_amber_rounded, size: 16, color: marks.update),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(child: caps('${s['label']}', dim: dim)),
+                      ],
+                    ),
                     const SizedBox(height: 4),
-                    Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    Text(
+                      note,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: warning ? marks.update : scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
           ),
+          if (extra != null) extra,
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(tag, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
@@ -465,9 +500,15 @@ class ShortcutPageState extends State<ShortcutPage> {
     for (final s in shortcuts) {
       final target = targetName('${s['action'] ?? ''}');
       if (s['source'] == 'launcher') {
+        final issue = '${s['issue'] ?? ''}';
+        final hasIssue = issue.isNotEmpty;
         var note = trf('Opens {0}', [target]);
         final replaces = '${s['replaces'] ?? ''}';
-        if (s['duplicate'] == true) {
+        if (hasIssue) {
+          note = issue == 'stale'
+              ? trf('Out of sync with {0} — reassign to fix', [desktop])
+              : trf('Not active on {0} — reassign to apply', [desktop]);
+        } else if (s['duplicate'] == true) {
           note += ' · ${tr('duplicate of another shortcut — remove it here to tidy up')}';
         } else if (replaces.isNotEmpty) {
           note += ' · ${trf('overrides “{0}”', [replaces])}';
@@ -477,6 +518,18 @@ class ShortcutPageState extends State<ShortcutPage> {
             s,
             note: note,
             tag: tr('Launcher'),
+            warning: hasIssue,
+            extra: hasIssue && !widget.readOnly
+                ? Tooltip(
+                    message: trf('Reapply saved shortcuts to {0}', [desktop]),
+                    child: TextButton.icon(
+                      key: const ValueKey('shortcut-reassign'),
+                      onPressed: busy ? null : reassign,
+                      icon: const Icon(Icons.sync, size: 16),
+                      label: Text(tr('Reassign')),
+                    ),
+                  )
+                : null,
             onChange: widget.readOnly ? null : () => change(s),
             button: IconButton(
               icon: const Icon(Icons.close, size: 18),

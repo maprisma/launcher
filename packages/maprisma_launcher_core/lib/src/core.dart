@@ -809,6 +809,10 @@ final class CoreService {
         shortcuts.disable(_app(params), params, beforeChange: () => _checkProposal('shortcuts.disable', params)),
     'shortcuts.restore': (params) async =>
         shortcuts.restore(_app(params), params, beforeChange: () => _checkProposal('shortcuts.restore', params)),
+    'shortcuts.sync': (params) async {
+      if (params['proposal'] != null) throw ServiceError('bad_params');
+      return shortcuts.sync();
+    },
     'shortcuts.labels': (_) => shortcuts.labels(),
     'shortcuts.default_mods': (params) async {
       final mods = ShortcutService.mods(params['mods']);

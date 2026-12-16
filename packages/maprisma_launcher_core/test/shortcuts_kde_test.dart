@@ -362,6 +362,57 @@ void main() {
   test('missing session bus never falls back to process bus', () async {
     expect(await KdeSettings(session).available(), isFalse);
   });
+
+  test('shortcutIssues detects unregistered and stale KDE shortcuts and sync fixes them', () async {
+    final store = ConfigStore(session);
+    final backend = GnomeBackend(session, store, settings, label: 'KDE Plasma');
+    final service = ShortcutService(backend, store);
+    final agyBin = File('${session.home}/agy')..writeAsStringSync('#!/bin/sh\n');
+    // Register an outdated command on KDE for Super+Shift+Alt+G.
+    await settings.writeCustom('${customBase}maprisma-launcher-0/', {
+      'name': 'Antigravity CLI',
+      'command': '/old/mise/shims/agy',
+      'binding': '<Super><Shift><Alt>g',
+    });
+    // Save state with the new command + a second shortcut not yet registered in KDE.
+    final comboG = makeCombo(['SUPER', 'SHIFT', 'ALT'], 'G')!;
+    final comboH = makeCombo(['SUPER', 'SHIFT', 'ALT'], 'H')!;
+    final state = backend.clean({
+      'apps': {
+        'cli:agy': {
+          'name': 'Antigravity CLI',
+          'launch': [agyBin.path],
+          'shortcuts': [comboG],
+        },
+        'cli:agy-h': {
+          'name': 'Antigravity CLI (Hydrogen)',
+          'launch': [agyBin.path],
+          'shortcuts': [comboH],
+        },
+        // Missing .desktop file must not break view() for other apps.
+        '/nonexistent/gone.desktop': {
+          'name': 'Gone',
+          'launch': ['/nonexistent/gone.desktop'],
+          'shortcuts': [makeCombo(['SUPER', 'SHIFT'], 'X')],
+        },
+      },
+    });
+    store.writeJson('shortcuts.json', state);
+
+    final issues = await backend.shortcutIssues(state);
+    expect(issues['cli:agy\x00${comboId(comboG)}'], 'stale');
+    expect(issues['cli:agy-h\x00${comboId(comboH)}'], 'unregistered');
+
+    final appMap = {'key': 'cli:agy', 'desktop_id': 'cli:agy', 'name': 'Antigravity CLI', 'argv': [agyBin.path]};
+    final view = await service.view(appMap, {});
+    final sc = (view['shortcuts'] as List).single as Map;
+    expect(sc['issue'], 'stale');
+
+    await service.sync();
+    expect(await backend.shortcutIssues(backend.clean(store.readJson('shortcuts.json'))), isEmpty);
+    final viewAfter = await service.view(appMap, {'fresh': true});
+    expect(((viewAfter['shortcuts'] as List).single as Map).containsKey('issue'), isFalse);
+  });
 }
 
 /// kglobalaccel that ignores the first registration of each component, as

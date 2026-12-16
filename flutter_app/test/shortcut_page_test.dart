@@ -12,6 +12,7 @@ void main() {
   final calls = <Map<String, dynamic>>[];
   var available = true;
   var assigned = false;
+  String? issue;
 
   Map<String, dynamic> keyInfo(String key, List mods) {
     final level = switch ((mods.join('+'), key)) {
@@ -39,7 +40,16 @@ void main() {
           ],
           'shortcuts': [
             if (assigned)
-              {'mods': ['SUPER', 'ALT'], 'key': 'F', 'label': 'Super + Alt + F', 'source': 'launcher', 'action': '', 'replaces': '', 'duplicate': false},
+              {
+                'mods': ['SUPER', 'ALT'],
+                'key': 'F',
+                'label': 'Super + Alt + F',
+                'source': 'launcher',
+                'action': '',
+                'replaces': '',
+                'duplicate': false,
+                if (issue != null) 'issue': issue,
+              },
             {'mods': ['SUPER'], 'key': '1', 'label': 'Super + 1', 'source': 'external', 'action': '', 'file': 'GNOME', 'description': 'Switch to application 1'},
           ],
           'disabled': [],
@@ -55,6 +65,9 @@ void main() {
         return {'saved': true};
       case 'shortcuts.remove':
         assigned = false;
+        return {'saved': true};
+      case 'shortcuts.sync':
+        issue = null;
         return {'saved': true};
       default:
         return {'saved': true};
@@ -89,6 +102,7 @@ void main() {
     calls.clear();
     available = true;
     assigned = false;
+    issue = null;
   });
 
   testWidgets('key map, picking a taken key, assigning, removing', (tester) async {
@@ -177,5 +191,21 @@ void main() {
     await open(tester);
     expect(find.textContaining('Global shortcuts need GNOME, COSMIC or Omarchy'), findsOneWidget);
     expect(find.byKey(const ValueKey('shortcut-assign')), findsNothing);
+  });
+
+  testWidgets('incompatible or out-of-sync shortcut shows warning and reassign button', (tester) async {
+    available = true;
+    assigned = true;
+    issue = 'stale';
+    await open(tester);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(find.textContaining('Out of sync with GNOME'), findsOneWidget);
+    expect(find.byKey(const ValueKey('shortcut-reassign')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('shortcut-reassign')));
+    await tester.pumpAndSettle();
+    expect(calls.where((c) => c['method'] == 'shortcuts.sync'), hasLength(1));
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+    expect(find.textContaining('Reassigned shortcuts on GNOME'), findsOneWidget);
   });
 }
