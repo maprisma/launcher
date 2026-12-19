@@ -1,7 +1,7 @@
 name: maprisma_launcher
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.5.14+24
+version: 0.5.15+25
 
 environment:
   sdk: ^3.13.5
@@ -12,13 +12,13 @@ dependencies:
       url: https://github.com/maprisma/maprisma-kit.git
       path: packages/maprisma_core_kit
       tag_pattern: v{{version}}
-    version: ^0.8.0
+    version: ^0.8.12
   maprisma_ui:
     git:
       url: https://github.com/maprisma/maprisma-kit.git
       path: packages/maprisma_ui
       tag_pattern: v{{version}}
-    version: ^0.8.0
+    version: ^0.8.12
   maprisma_launcher_core:
     path: ../packages/maprisma_launcher_core
   file_selector: ^1.1.0

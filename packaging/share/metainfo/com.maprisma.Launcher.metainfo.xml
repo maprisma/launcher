@@ -17,6 +17,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.15" date="2026-12-19">
+      <description>
+        <p>Add global and per-app App Skin support via maprisma-kit 0.8.12.</p>
+      </description>
+    </release>
     <release version="0.5.14" date="2026-12-16">
       <description>
         <p>Shortcut compatibility: detect saved shortcuts that are stale or not active on the current desktop and offer a Reassign action to re-apply them.</p>

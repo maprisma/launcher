@@ -46,6 +46,7 @@ const dockItemExtra = 14; // Around an icon: the button's padding and the room f
 const dockBounce = 14; // How far an icon jumps when its app wants attention.
 const dockDefaults = <String, Object>{
   'dock_enabled': false,
+  'dock_autostart': false,
   'dock_position': 'bottom',
   'dock_align': 'center',
   'dock_height': 48,
@@ -63,18 +64,93 @@ const dockDefaults = <String, Object>{
   'dock_pinned': <String>[],
 };
 const _dockSwitches = [
-  'dock_enabled', 'dock_autohide', 'dock_full_width', 'dock_rounded', 'dock_transparent', 'dock_bounce',
-  'dock_indicator_shown',
+  'dock_enabled', 'dock_autostart', 'dock_autohide', 'dock_full_width', 'dock_rounded',
+  'dock_transparent', 'dock_bounce', 'dock_indicator_shown',
 ];
 const maxPinned = 60;
 
 /// What "Reset to defaults" sets back, the dock itself off included; the
 /// pinned apps stay for when it is switched on again.
 const dockResetKeys = [
-  'dock_enabled', 'dock_position', 'dock_align', 'dock_height', 'dock_icon_size', 'dock_spacing',
-  'dock_magnify', 'dock_bounce', 'dock_autohide', 'dock_full_width', 'dock_rounded', 'dock_transparent',
-  'dock_indicator_shown', 'dock_indicator', 'dock_indicator_color',
+  'dock_enabled', 'dock_autostart', 'dock_position', 'dock_align', 'dock_height', 'dock_icon_size',
+  'dock_spacing', 'dock_magnify', 'dock_bounce', 'dock_autohide', 'dock_full_width', 'dock_rounded',
+  'dock_transparent', 'dock_indicator_shown', 'dock_indicator', 'dock_indicator_color',
 ];
+
+/// XDG autostart desktop file name for starting `maprisma-launcher --dock` at login.
+const dockAutostartFilename = 'com.maprisma.Launcher.Dock.desktop';
+
+String dockAutostartPath(String configHome) =>
+    p.join(configHome, 'autostart', dockAutostartFilename);
+
+/// Resolves the persistent executable path for autostart (prefers `APPIMAGE`
+/// over the ephemeral `/tmp/.mount_*` path when running as an AppImage).
+String dockAutostartExecutable(Session session, String executable) {
+  final appImage = session.environment['APPIMAGE'];
+  if (appImage != null && appImage.isNotEmpty && File(appImage).existsSync()) {
+    return appImage;
+  }
+  return executable;
+}
+
+String _desktopExecQuote(String arg) {
+  final escaped = arg
+      .replaceAll(r'\', r'\\')
+      .replaceAll('"', r'\"')
+      .replaceAll('`', r'\`')
+      .replaceAll(r'$', r'\$');
+  return '"$escaped"';
+}
+
+/// Writes or removes `~/.config/autostart/com.maprisma.Launcher.Dock.desktop`
+/// so the dock can start directly at login/reboot without opening the launcher.
+void syncDockAutostart({
+  required bool enabled,
+  required String executable,
+  required String configHome,
+}) {
+  final target = dockAutostartPath(configHome);
+  final targetType = FileSystemEntity.typeSync(target, followLinks: false);
+  if (targetType == FileSystemEntityType.link) return;
+
+  if (!enabled) {
+    if (targetType == FileSystemEntityType.file) {
+      try {
+        File(target).deleteSync();
+      } on FileSystemException {
+        // Ignore race if already removed.
+      }
+    }
+    return;
+  }
+
+  // Reject control characters that could inject desktop entry keys.
+  if (executable.isEmpty || RegExp(r'[\x00-\x1f\x7f]').hasMatch(executable)) {
+    return;
+  }
+
+  final autostartDir = Directory(p.dirname(target));
+  if (!autostartDir.existsSync()) {
+    autostartDir.createSync(recursive: true);
+  }
+  final content = [
+    '[Desktop Entry]',
+    'Type=Application',
+    'Version=1.0',
+    'Name=Maprisma Launcher Dock',
+    'Comment=Start the Maprisma Launcher dock automatically at login',
+    'Exec=${_desktopExecQuote(executable)} --dock',
+    'Icon=com.maprisma.Launcher',
+    'Terminal=false',
+    'NoDisplay=true',
+    'X-GNOME-Autostart-enabled=true',
+    '',
+  ].join('\n');
+
+  final tmp = File('$target.tmp.$pid');
+  tmp.writeAsStringSync(content, flush: true);
+  tmp.renameSync(target);
+}
 
 /// The layer surface's namespace (`hyprctl layers`).
 const dockNamespace = 'maprisma-launcher-dock';

@@ -14,15 +14,24 @@ bool cosmicWindowMatches(Map window, Map app) {
   if (terminalCommand(app) != null) return false;
   final id = '${window['app_id'] ?? ''}'.toLowerCase();
   if (id.isEmpty) return false;
+  final explicit = '${app['startup_class'] ?? ''}'.trim();
   final names = <String>{
     '${app['desktop_id'] ?? ''}'
         .replaceFirst(RegExp(r'\.desktop$'), '')
         .toLowerCase(),
-    '${app['startup_class'] ?? ''}'.toLowerCase(),
+    if (explicit.isNotEmpty) explicit.toLowerCase(),
   };
   try {
     final args = shlexSplit(app['exec'] as String? ?? '');
-    if (args.isNotEmpty) names.add(p.basename(args.first).toLowerCase());
+    if (args.isNotEmpty) {
+      final executable = p.basename(args.first).toLowerCase();
+      final hasClassArgument = args.any(
+        (a) => a.startsWith('--class=') || a.startsWith('--app-id=') || a == '--class' || a == '--app-id',
+      );
+      if (explicit.isEmpty && !hasClassArgument && !const {'env', 'sh', 'bash', 'flatpak', 'gtk-launch'}.contains(executable)) {
+        names.add(executable);
+      }
+    }
   } on FormatException {
     // A malformed Exec still has its explicit desktop id and StartupWMClass.
   }

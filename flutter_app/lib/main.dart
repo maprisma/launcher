@@ -130,7 +130,7 @@ class MaprismaLauncherApp extends StatefulWidget {
 class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBindingObserver {
   late Map<String, dynamic> look = widget.look;
   late String cornersSetting = widget.settings['corners'] as String? ?? 'windows';
-  late String skinSetting = normalizeSkin(widget.settings[skinKey] as String?);
+  late String skinSetting = normalizeAppSkin(widget.settings[skinKey] as String?);
   late Map<String, dynamic> settings = widget.settings;
   late final Updater _updater;
   late final bool _ownsUpdater;
@@ -330,7 +330,7 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
     setState(() {
       this.settings = settings;
       cornersSetting = settings['corners'] as String? ?? 'windows';
-      skinSetting = normalizeSkin(settings[skinKey] as String?);
+      skinSetting = normalizeAppSkin(settings[skinKey] as String?);
     });
     _syncTitlebar();
     I18n.use(settings['language'] as String? ?? 'auto');
@@ -369,6 +369,7 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
     windowFocused.addListener(_focusLook);
     _lookTimer = Timer.periodic(const Duration(seconds: 5), (_) => _lookTick());
     _windowStyle = WindowStyleWatcher();
+    _globalSkin = GlobalSkinWatcher()..addListener(_syncTitlebar);
     clickedOutside.addListener(_onOutside);
     PopupGuard.changed.addListener(_syncGrab);
     HardwareKeyboard.instance.addHandler(_shotKey);
@@ -389,6 +390,8 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
     windowFocused.removeListener(_focusLook);
     _lookTimer?.cancel();
     _windowStyle?.dispose();
+    _globalSkin?.removeListener(_syncTitlebar);
+    _globalSkin?.dispose();
     clickedOutside.removeListener(_onOutside);
     PopupGuard.changed.removeListener(_syncGrab);
     HardwareKeyboard.instance.removeHandler(_shotKey);
@@ -415,6 +418,8 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
 
   /// Maprisma Settings › App windows: see-through windows for all Maprisma apps (window_style.dart).
   WindowStyleWatcher? _windowStyle;
+  /// Maprisma Settings › All Maprisma apps: global App Skin for apps set to Follow Maprisma.
+  GlobalSkinWatcher? _globalSkin;
 
   void _lookTick() {
     if (popup && !windowFocused.value) return;
@@ -438,18 +443,23 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
     }
   }
 
+  String get _effectiveSkin => resolveAppSkin(skinSetting, globalSkin: _globalSkin?.value);
+
   void _syncTitlebar() {
     final platform = WidgetsBinding.instance.platformDispatcher.platformBrightness;
-    final dark = appTheme(platform, look['colors'] as Map? ?? {}, 12, skin: skinSetting).brightness == Brightness.dark;
+    final dark = appTheme(platform, look['colors'] as Map? ?? {}, 12, skin: _effectiveSkin).brightness == Brightness.dark;
     windowChannel.invokeMethod('titlebar', dark).ignore();
   }
 
   @override
   Widget build(BuildContext context) {
     final radius = cornerRadius(cornersSetting, look['rounding'] as int?);
-    final style = _windowStyle;
-    if (style == null) return _app(context, radius, 1);
-    return ValueListenableBuilder<double>(valueListenable: style, builder: (context, alpha, _) => _app(context, radius, alpha));
+    final listenables = <Listenable>[?_windowStyle, ?_globalSkin];
+    if (listenables.isEmpty) return _app(context, radius, 1);
+    return ListenableBuilder(
+      listenable: Listenable.merge(listenables),
+      builder: (context, _) => _app(context, radius, _windowStyle?.value ?? 1),
+    );
   }
 
   Widget _app(BuildContext context, double radius, double alpha) {
@@ -469,7 +479,7 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
             look['colors'] as Map? ?? {},
             radius,
             fonts: look['fonts'] as Map?,
-            skin: skinSetting,
+            skin: _effectiveSkin,
           ),
           alpha,
         ),

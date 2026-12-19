@@ -79,6 +79,10 @@ void main() {
     expect(skinLabel('cozy', tr), 'Gemütlich');
     expect(skinLabel('native', tr), 'Nativ');
     expect(skinLabel('zen', tr), 'Zen');
+    expect(normalizeAppSkin(null), followSkin);
+    expect(resolveAppSkin(null, globalSkin: 'cozy'), 'cozy');
+    expect(resolveAppSkin('follow', globalSkin: 'synthwave'), 'synthwave');
+    expect(resolveAppSkin('native', globalSkin: 'cozy'), 'native');
   });
 
   test('applySkinToTheme keeps native untouched and skins cards, surfaces, and borders', () {
@@ -117,7 +121,7 @@ void main() {
     I18n.useTable('en', const {'Cozy': 'Cozy (tr)'});
     addTearDown(() => I18n.useTable('en', const {}));
     final saved = <(String, Object?)>[];
-    var current = <String, dynamic>{'corners': 'windows', 'skin': 'native'};
+    var current = <String, dynamic>{'corners': 'windows', 'skin': 'follow'};
 
     Future<Map<String, dynamic>> fakeCore(String method, [Map<String, dynamic>? params]) async {
       if (method == 'settings.set') {
@@ -153,6 +157,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('app-skin')));
     await tester.pumpAndSettle();
 
+    expect(find.text('Follow Maprisma'), findsWidgets);
     expect(find.text('Synthwave'), findsOneWidget);
     expect(find.text('Cozy (tr)'), findsOneWidget); // the label goes through tr
     expect(find.text('Terminal'), findsOneWidget);

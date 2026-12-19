@@ -822,15 +822,33 @@ final class CoreService {
     // The dock (Omarchy, Hyprland, KDE Plasma, COSMIC): settings, pinned apps, what it shows.
     'dock.state': (_) => _dockState(),
     'dock.set': (params) async {
+      final key = _string(params, 'key');
       try {
-        store.withLock(() => dock.set(_string(params, 'key'), params['value']));
+        store.withLock(() {
+          dock.set(key, params['value']);
+          if (key == 'dock_enabled' || key == 'dock_autostart') {
+            final d = dock.read();
+            syncDockAutostart(
+              enabled: d['dock_enabled'] == true && d['dock_autostart'] == true,
+              executable: dockAutostartExecutable(session, executable),
+              configHome: store.configHome,
+            );
+          }
+        });
       } on ArgumentError {
         throw ServiceError('bad_params');
       }
       return _dockState();
     },
     'dock.reset': (_) async {
-      store.withLock(() => dock.reset());
+      store.withLock(() {
+        dock.reset();
+        syncDockAutostart(
+          enabled: false,
+          executable: dockAutostartExecutable(session, executable),
+          configHome: store.configHome,
+        );
+      });
       return _dockState();
     },
     'dock.pin': (params) async {

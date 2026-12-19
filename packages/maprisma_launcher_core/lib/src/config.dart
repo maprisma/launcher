@@ -6,6 +6,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:maprisma_core_kit/skin.dart' show followSkin, normalizeAppSkin, perAppSkins;
 import 'package:path/path.dart' as p;
 
 import 'desktop_entries.dart';
@@ -23,6 +24,8 @@ final class ConfigStore {
       session.environment['XDG_CONFIG_HOME']?.isNotEmpty == true
       ? session.environment['XDG_CONFIG_HOME']!
       : p.join(session.home, '.config');
+
+  String get configHome => _configHome(session);
 
   String path(String name) => p.join(dir, name);
 
@@ -135,7 +138,6 @@ final class ConfigStore {
 // --- settings.json ---------------------------------------------------------------
 
 const wideLayouts = ['folders', 'cards', 'icons', 'cube'];
-const appSkins = ['native', 'synthwave', 'cozy', 'terminal', 'disco', 'zen'];
 const languageCodes = ['en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl'];
 const managerIds = ['pacman', 'aur', 'flatpak', 'snap', 'apt', 'dnf', 'zypper'];
 const iconSizeChoices = {
@@ -189,7 +191,7 @@ final class Settings {
       'corners': const ['windows', 'slight', 'rounded', 'square'].contains(corners)
           ? corners
           : 'windows',
-      'skin': appSkins.contains(data['skin']) ? data['skin'] : 'native',
+      'skin': normalizeAppSkin(data['skin'] is String ? data['skin'] as String : null),
       'icon_sizes': iconSizes(data),
       'running_first': data['running_first'] == true,
       'view_buttons': data['view_buttons'] == true,
@@ -302,8 +304,8 @@ final class Settings {
         if (!const ['windows', 'slight', 'rounded', 'square'].contains(value)) throw ArgumentError(key);
         stored = value;
       case 'skin':
-        if (!appSkins.contains(value)) throw ArgumentError(key);
-        if (value == 'native') {
+        if (!perAppSkins.contains(value)) throw ArgumentError(key);
+        if (value == followSkin) {
           store.writeJson('settings.json', {...raw()}..remove('skin'));
           return;
         }

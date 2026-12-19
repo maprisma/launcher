@@ -194,4 +194,51 @@ void main() {
     final state = await g.call('dock.state');
     expect([state['available'], state['reason']], [false, 'no_window_backend']);
   });
+
+  test('dock_autostart writes and removes XDG autostart desktop entry', () async {
+    final configHome = p.join(f.home.path, '.config');
+    final desktopFile = File(dockAutostartPath(configHome));
+    expect(desktopFile.existsSync(), isFalse);
+
+    // Enabling autostart while dock is still off does not create the autostart file.
+    await f.call('dock.set', {'key': 'dock_autostart', 'value': true});
+    expect(desktopFile.existsSync(), isFalse);
+
+    // Enabling Show dock creates the autostart entry with --dock.
+    await f.call('dock.set', {'key': 'dock_enabled', 'value': true});
+    expect(desktopFile.existsSync(), isTrue);
+    final text = desktopFile.readAsStringSync();
+    expect(text, contains('Exec='));
+    expect(text, contains('--dock'));
+    expect(text, contains('X-GNOME-Autostart-enabled=true'));
+
+    // Turning Show dock off removes the autostart entry (while remembering dock_autostart).
+    await f.call('dock.set', {'key': 'dock_enabled', 'value': false});
+    expect(desktopFile.existsSync(), isFalse);
+    expect((await f.call('dock.state'))['settings']['dock_autostart'], isTrue);
+
+    // Turning Show dock back on restores the autostart entry.
+    await f.call('dock.set', {'key': 'dock_enabled', 'value': true});
+    expect(desktopFile.existsSync(), isTrue);
+
+    // Turning dock_autostart off removes the autostart entry.
+    await f.call('dock.set', {'key': 'dock_autostart', 'value': false});
+    expect(desktopFile.existsSync(), isFalse);
+
+    // dock.reset also clears autostart.
+    await f.call('dock.set', {'key': 'dock_autostart', 'value': true});
+    expect(desktopFile.existsSync(), isTrue);
+    await f.call('dock.reset');
+    expect(desktopFile.existsSync(), isFalse);
+    expect((await f.call('dock.state'))['settings']['dock_autostart'], isFalse);
+  });
+
+  test('dockAutostartExecutable prefers APPIMAGE path when present', () {
+    final appImg = File(p.join(f.home.path, 'Maprisma-Launcher.AppImage'))..writeAsStringSync('stub');
+    final sess = Session(
+      home: f.home.path,
+      environment: {'APPIMAGE': appImg.path},
+    );
+    expect(dockAutostartExecutable(sess, '/tmp/.mount_abc/maprisma-launcher'), appImg.path);
+  });
 }

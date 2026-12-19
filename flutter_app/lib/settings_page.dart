@@ -272,6 +272,17 @@ class _SettingsPageState extends State<SettingsPage> {
           'A dock with your pinned apps and the running ones along a screen edge. Pin apps with “Pin to dock” in their menu.',
         ),
       ),
+      _row(
+        tr('Start dock at login'),
+        tr(
+          'Start the dock automatically after reboot or login without opening Maprisma Launcher first.',
+        ),
+        Switch(
+          key: const ValueKey('dock_autostart'),
+          value: d['dock_autostart'] == true,
+          onChanged: d['dock_enabled'] == true ? (v) => _setDock('dock_autostart', v) : null,
+        ),
+      ),
       // Omarchy's own dock on the same edge: say so; turned off only by this button.
       if (state['conflict'] == true)
         Container(
@@ -514,13 +525,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _skinDropdown(String value, ValueChanged<String> onChanged) => DropdownButton<String>(
     key: const ValueKey('app-skin'),
-    value: normalizeSkin(value),
+    value: normalizeAppSkin(value),
     isExpanded: true,
     isDense: true,
     underline: const SizedBox.shrink(),
     borderRadius: BorderRadius.circular(corners(context)),
     items: [
-      for (final id in appSkins)
+      for (final id in perAppSkins)
         DropdownMenuItem(
           value: id,
           child: Row(
@@ -901,7 +912,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   _row(
                     tr('App skin'),
                     tr('Visual accent for cards and borders; Native keeps your desktop theme untouched.'),
-                    _skinDropdown(settings[skinKey] as String? ?? 'native', (v) => _set(skinKey, v)),
+                    _skinDropdown(settings[skinKey] as String? ?? followSkin, (v) => _set(skinKey, v)),
                   ),
                   _row(
                     tr('Layouts in the header'),

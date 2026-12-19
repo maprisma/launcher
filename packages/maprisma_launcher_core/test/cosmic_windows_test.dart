@@ -20,6 +20,7 @@ void main() {
       isTrue,
     );
     expect(cosmicWindowMatches({'app_id': 'unrelated'}, youtube), isFalse);
+    expect(cosmicWindowMatches({'app_id': 'google-chrome'}, youtube), isFalse);
   });
   test('StartupWMClass and executable basename match', () {
     expect(
