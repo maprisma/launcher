@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maprisma_core_kit/net.dart';
 import 'package:maprisma_core_kit/testing.dart';
 import 'package:maprisma_launcher/apps_page.dart';
+import 'package:maprisma_launcher/main.dart' show readInstalledAppVersion;
 import 'package:maprisma_ui/update.dart';
 
 void main() {
@@ -77,5 +78,68 @@ void main() {
 
     expect(find.byKey(const ValueKey('maprisma-update-settings-section')), findsOneWidget);
     expect(find.textContaining('0.5.9'), findsOneWidget);
+  });
+
+  group('readInstalledAppVersion', () {
+    test('reads version.json next to executable and strips +build suffix', () {
+      final tmp = Directory.systemTemp.createTempSync('launcher-ver-test-');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+
+      final versionFile = File('${tmp.path}/data/flutter_assets/version.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(jsonEncode({'version': '0.5.15+25'}));
+      expect(versionFile.existsSync(), isTrue);
+
+      final version = readInstalledAppVersion(
+        executablePath: '${tmp.path}/maprisma-launcher',
+        fallback: '0.0.0',
+      );
+      expect(version, '0.5.15');
+    });
+
+    test('falls back when version.json is missing or invalid', () {
+      final tmp = Directory.systemTemp.createTempSync('launcher-ver-missing-');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+
+      expect(
+        readInstalledAppVersion(
+          executablePath: '${tmp.path}/maprisma-launcher',
+          fallback: '0.5.15',
+        ),
+        '0.5.15',
+      );
+
+      File('${tmp.path}/data/flutter_assets/version.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('not json');
+
+      expect(
+        readInstalledAppVersion(
+          executablePath: '${tmp.path}/maprisma-launcher',
+          fallback: '0.5.15',
+        ),
+        '0.5.15',
+      );
+
+      File('${tmp.path}/data/flutter_assets/version.json')
+          .writeAsStringSync(jsonEncode({'version': 'unknown'}));
+      expect(
+        readInstalledAppVersion(
+          executablePath: '${tmp.path}/maprisma-launcher',
+          fallback: '0.5.15',
+        ),
+        '0.5.15',
+      );
+
+      File('${tmp.path}/data/flutter_assets/version.json')
+          .writeAsStringSync(jsonEncode({'version': '+25'}));
+      expect(
+        readInstalledAppVersion(
+          executablePath: '${tmp.path}/maprisma-launcher',
+          fallback: '0.5.15',
+        ),
+        '0.5.15',
+      );
+    });
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'dart:ui' as ui;
 
@@ -26,6 +27,36 @@ export 'core_call.dart';
 import 'terminal_page.dart';
 import 'skin.dart';
 import 'theme.dart';
+
+const _fallbackAppVersion = '0.5.16';
+
+/// Reads the installed app version from `data/flutter_assets/version.json`
+/// next to the running executable, stripping any `+build` suffix.
+/// Falls back to [fallback] when unavailable (e.g. under `flutter_tester`).
+String readInstalledAppVersion({
+  String? executablePath,
+  String fallback = _fallbackAppVersion,
+}) {
+  try {
+    final exeDir = File(executablePath ?? Platform.resolvedExecutable).parent.path;
+    final file = File('$exeDir${Platform.pathSeparator}data${Platform.pathSeparator}flutter_assets${Platform.pathSeparator}version.json');
+    if (file.existsSync()) {
+      final decoded = jsonDecode(file.readAsStringSync());
+      if (decoded is Map) {
+        final raw = decoded['version'];
+        if (raw is String) {
+          final candidate = raw.trim().split('+').first.trim();
+          if (candidate.isNotEmpty && SemVer.tryParse(candidate) != null) {
+            return candidate;
+          }
+        }
+      }
+    }
+  } on Object {
+    // Fall back to compile-time fallback (e.g. under flutter_tester).
+  }
+  return fallback;
+}
 
 /// The runner's channel: "shown" (the window came back), "titlebar"
 /// (dark or light), "hide".
@@ -355,7 +386,7 @@ class _MaprismaLauncherState extends State<MaprismaLauncherApp> with WidgetsBind
             id: 'launcher',
             repo: 'maprisma/launcher',
             assetPrefix: 'Maprisma-Launcher',
-            version: '0.5.12',
+            version: readInstalledAppVersion(),
           ),
           language: I18n.language,
         );
