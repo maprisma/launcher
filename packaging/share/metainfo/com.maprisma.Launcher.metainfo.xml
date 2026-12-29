@@ -17,6 +17,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.18" date="2026-12-29">
+      <description>
+        <p>Fix the auto-hide dock input region on GTK3 Wayland by queueing a 1x1 window redraw so GTK sends wl_surface.set_input_region and commits it.</p>
+      </description>
+    </release>
     <release version="0.5.17" date="2026-12-29">
       <description>
         <p>Fix Maprisma Launcher on Wayland showing a transparent window on second open and fix the auto-hide dock losing pointer input when revealed.</p>

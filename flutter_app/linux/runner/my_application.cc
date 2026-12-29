@@ -423,45 +423,34 @@ static void dock_layout(GtkWindow* window, FlValue* args) {
 static void dock_input(GtkWindow* window, FlValue* args) {
   if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_LIST) {
     gtk_widget_input_shape_combine_region(GTK_WIDGET(window), nullptr);
-    return;
-  }
-  cairo_region_t* region = cairo_region_create();
-  for (size_t i = 0; i < fl_value_get_length(args) && i < 64; i++) {
-    FlValue* rect = fl_value_get_list_value(args, i);
-    if (fl_value_get_type(rect) != FL_VALUE_TYPE_LIST || fl_value_get_length(rect) != 4) continue;
-    int v[4];
-    gboolean ok = TRUE;
-    for (int k = 0; k < 4; k++) {
-      FlValue* n = fl_value_get_list_value(rect, k);
-      if (fl_value_get_type(n) == FL_VALUE_TYPE_INT) {
-        v[k] = (int)CLAMP(fl_value_get_int(n), -100000, 100000);
-      } else if (fl_value_get_type(n) == FL_VALUE_TYPE_FLOAT) {
-        v[k] = (int)CLAMP(fl_value_get_float(n), -100000, 100000);
-      } else {
-        ok = FALSE;
+  } else {
+    cairo_region_t* region = cairo_region_create();
+    for (size_t i = 0; i < fl_value_get_length(args) && i < 64; i++) {
+      FlValue* rect = fl_value_get_list_value(args, i);
+      if (fl_value_get_type(rect) != FL_VALUE_TYPE_LIST || fl_value_get_length(rect) != 4) continue;
+      int v[4];
+      gboolean ok = TRUE;
+      for (int k = 0; k < 4; k++) {
+        FlValue* n = fl_value_get_list_value(rect, k);
+        if (fl_value_get_type(n) == FL_VALUE_TYPE_INT) {
+          v[k] = (int)CLAMP(fl_value_get_int(n), -100000, 100000);
+        } else if (fl_value_get_type(n) == FL_VALUE_TYPE_FLOAT) {
+          v[k] = (int)CLAMP(fl_value_get_float(n), -100000, 100000);
+        } else {
+          ok = FALSE;
+        }
       }
+      if (!ok || v[2] <= 0 || v[3] <= 0) continue;
+      cairo_rectangle_int_t r = {v[0], v[1], v[2], v[3]};
+      cairo_region_union_rectangle(region, &r);
     }
-    if (!ok || v[2] <= 0 || v[3] <= 0) continue;
-    cairo_rectangle_int_t r = {v[0], v[1], v[2], v[3]};
-    cairo_region_union_rectangle(region, &r);
+    gtk_widget_input_shape_combine_region(GTK_WIDGET(window), region);
+    cairo_region_destroy(region);
   }
-  gtk_widget_input_shape_combine_region(GTK_WIDGET(window), region);
-  cairo_region_destroy(region);
-#ifdef GDK_WINDOWING_WAYLAND
-  // FlView renders on its own wl_subsurface, so GTK does not repaint or commit
-  // the parent layer surface when only the input region changes.
-  GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(window));
-  if (gdk_window != nullptr && GDK_IS_WAYLAND_WINDOW(gdk_window)) {
-    struct wl_surface* surface = gdk_wayland_window_get_wl_surface(gdk_window);
-    if (surface != nullptr) {
-      wl_surface_commit(surface);
-      GdkDisplay* gdk_display = gdk_display_get_default();
-      if (gdk_display != nullptr && GDK_IS_WAYLAND_DISPLAY(gdk_display)) {
-        wl_display_flush(gdk_wayland_display_get_wl_display(gdk_display));
-      }
-    }
-  }
-#endif
+  // GTK3 Wayland only sends wl_surface.set_input_region + commit during
+  // gdk_wayland_window_end_paint. FlView renders on its own wl_subsurface,
+  // so GTK will not otherwise repaint the parent layer surface.
+  gtk_widget_queue_draw_area(GTK_WIDGET(window), 0, 0, 1, 1);
 }
 
 static void dock_call_cb(FlMethodChannel* channel, FlMethodCall* call, gpointer user_data) {
@@ -529,7 +518,6 @@ static void dock_activate(MyApplication* self) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
   FlView* view = fl_view_new(project);
-  self->view = view;
   GdkRGBA clear = {0, 0, 0, 0};
   fl_view_set_background_color(view, &clear);
   gtk_widget_show(GTK_WIDGET(view));
