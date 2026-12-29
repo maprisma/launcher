@@ -28,7 +28,7 @@ import 'terminal_page.dart';
 import 'skin.dart';
 import 'theme.dart';
 
-const _fallbackAppVersion = '0.5.16';
+const _fallbackAppVersion = '0.5.17';
 
 /// Reads the installed app version from `data/flutter_assets/version.json`
 /// next to the running executable, stripping any `+build` suffix.

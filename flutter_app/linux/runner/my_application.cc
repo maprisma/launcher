@@ -21,6 +21,7 @@ struct _MyApplication {
   // "maprisma-launcher/window": tells the app its window is shown again (popup mode
   // places it then).
   FlMethodChannel* window_channel;
+  FlView* view;
   gboolean grab_enabled;
   gboolean window_focused;
 #ifdef GDK_WINDOWING_WAYLAND
@@ -203,6 +204,25 @@ static void notify_shown(MyApplication* self) {
   }
 }
 
+// Hide/show FlView alongside the GtkWindow so GTK3 Wayland recreates its
+// wl_subsurface against the new parent wl_surface on the next show.
+static void hide_main_window(MyApplication* self, GtkWindow* window) {
+  release_focus_grab(self);
+  self->window_focused = FALSE;
+  if (self->view != nullptr) gtk_widget_hide(GTK_WIDGET(self->view));
+  gtk_widget_hide(GTK_WIDGET(window));
+}
+
+static void show_main_window(MyApplication* self, GtkWindow* window) {
+  gtk_widget_show(GTK_WIDGET(window));
+  if (self->view != nullptr) {
+    gtk_widget_show(GTK_WIDGET(self->view));
+    gtk_widget_grab_focus(GTK_WIDGET(self->view));
+  }
+  gtk_window_present(window);
+  notify_shown(self);
+}
+
 // The window's focus, for the popup mode (a click elsewhere hides it).
 static gboolean focus_changed_cb(GtkWidget* widget, GdkEventFocus* event, gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
@@ -254,12 +274,10 @@ static void window_call_cb(FlMethodChannel* channel, FlMethodCall* call,
   } else if (g_strcmp0(fl_method_call_get_name(call), "hide") == 0) {
     // "hide": the window steps aside (after a start, on Esc); the process
     // stays, so the next --toggle shows it at once.
-    release_focus_grab(self);
-    self->window_focused = FALSE;
     GtkWindow* window = gtk_application_get_active_window(
         GTK_APPLICATION(g_application_get_default()));
     if (window != nullptr && gtk_widget_get_visible(GTK_WIDGET(window))) {
-      gtk_widget_hide(GTK_WIDGET(window));
+      hide_main_window(self, window);
       self->hidden_at = g_get_monotonic_time();
     }
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
@@ -304,18 +322,14 @@ static void toggle_activated(GSimpleAction* action, GVariant* parameter,
     return;
   }
   if (gtk_widget_get_visible(GTK_WIDGET(window))) {
-    release_focus_grab(self);
-    self->window_focused = FALSE;
-    gtk_widget_hide(GTK_WIDGET(window));
+    hide_main_window(self, window);
     return;
   }
   const gboolean just_hidden =
       self->hidden_at != 0 && g_get_monotonic_time() - self->hidden_at < 600 * G_TIME_SPAN_MILLISECOND;
   self->hidden_at = 0;
   if (just_hidden) return;
-  gtk_widget_show(GTK_WIDGET(window));
-  gtk_window_present(window);
-  notify_shown(self);
+  show_main_window(self, window);
 }
 
 // --- the dock -----------------------------------------------------------------
@@ -433,6 +447,21 @@ static void dock_input(GtkWindow* window, FlValue* args) {
   }
   gtk_widget_input_shape_combine_region(GTK_WIDGET(window), region);
   cairo_region_destroy(region);
+#ifdef GDK_WINDOWING_WAYLAND
+  // FlView renders on its own wl_subsurface, so GTK does not repaint or commit
+  // the parent layer surface when only the input region changes.
+  GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(window));
+  if (gdk_window != nullptr && GDK_IS_WAYLAND_WINDOW(gdk_window)) {
+    struct wl_surface* surface = gdk_wayland_window_get_wl_surface(gdk_window);
+    if (surface != nullptr) {
+      wl_surface_commit(surface);
+      GdkDisplay* gdk_display = gdk_display_get_default();
+      if (gdk_display != nullptr && GDK_IS_WAYLAND_DISPLAY(gdk_display)) {
+        wl_display_flush(gdk_wayland_display_get_wl_display(gdk_display));
+      }
+    }
+  }
+#endif
 }
 
 static void dock_call_cb(FlMethodChannel* channel, FlMethodCall* call, gpointer user_data) {
@@ -500,6 +529,7 @@ static void dock_activate(MyApplication* self) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
   FlView* view = fl_view_new(project);
+  self->view = view;
   GdkRGBA clear = {0, 0, 0, 0};
   fl_view_set_background_color(view, &clear);
   gtk_widget_show(GTK_WIDGET(view));
@@ -523,9 +553,7 @@ static void my_application_activate(GApplication* application) {
   }
   GtkWindow* existing = gtk_application_get_active_window(GTK_APPLICATION(application));
   if (existing != nullptr) {
-    gtk_widget_show(GTK_WIDGET(existing));
-    gtk_window_present(existing);
-    notify_shown(self);
+    show_main_window(self, existing);
     return;
   }
   GtkWindow* window =
@@ -572,6 +600,7 @@ static void my_application_activate(GApplication* application) {
       project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  self->view = view;
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
   // for transparent.
