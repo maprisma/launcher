@@ -398,6 +398,8 @@
  "Solid": "Opache",
  "Sort apps by name": "Ordina le app per nome",
  "Square": "Squadrati",
+ "Start dock at login": "Avvia il dock all'accesso",
+ "Start the dock automatically after reboot or login without opening Maprisma Launcher first.": "Avvia automaticamente il dock dopo il riavvio o l’accesso senza aprire prima Maprisma Launcher.",
  "Starting…": "Avvio…",
  "Stop": "Ferma",
  "Stop (Ctrl+C)": "Ferma (Ctrl+C)",

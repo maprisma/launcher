@@ -406,6 +406,8 @@
  "Solid": "Nieprzezroczyste",
  "Sort apps by name": "Sortuj aplikacje według nazwy",
  "Square": "Proste",
+ "Start dock at login": "Uruchom dok przy logowaniu",
+ "Start the dock automatically after reboot or login without opening Maprisma Launcher first.": "Uruchamia dok automatycznie po ponownym uruchomieniu lub zalogowaniu bez otwierania Maprisma Launcher.",
  "Starting…": "Uruchamianie…",
  "Stop": "Zatrzymaj",
  "Stop (Ctrl+C)": "Zatrzymaj (Ctrl+C)",
