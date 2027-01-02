@@ -293,3 +293,7 @@ No add-on runs code.
 - Regression coverage uses temporary homes, synthetic helper/package data and two
   concurrent writer processes. See protocol.md for parameters and docs/reviews/
   ask-ai-rules-implementation.md for validation and implementation differences.
+
+## Linux self-update (2027-01-02)
+
+Launcher reads the running bundle version for update checks. The shared updater verifies Linux AppImage downloads and delegates managed upgrades to Settings. Ordinary development builds stay under the developer’s control.

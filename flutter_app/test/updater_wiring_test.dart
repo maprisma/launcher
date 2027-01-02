@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maprisma_core_kit/net.dart';
 import 'package:maprisma_core_kit/testing.dart';
 import 'package:maprisma_launcher/apps_page.dart';
-import 'package:maprisma_launcher/main.dart' show readInstalledAppVersion;
 import 'package:maprisma_ui/update.dart';
 
 void main() {
@@ -81,17 +80,17 @@ void main() {
   });
 
   group('readInstalledAppVersion', () {
-    test('reads version.json next to executable and strips +build suffix', () {
+    test('reads the Flutter version independently of the build number', () {
       final tmp = Directory.systemTemp.createTempSync('launcher-ver-test-');
       addTearDown(() => tmp.deleteSync(recursive: true));
 
       final versionFile = File('${tmp.path}/data/flutter_assets/version.json')
         ..createSync(recursive: true)
-        ..writeAsStringSync(jsonEncode({'version': '0.5.15+25'}));
+        ..writeAsStringSync(jsonEncode({'version': '0.5.15', 'build_number': '25'}));
       expect(versionFile.existsSync(), isTrue);
 
       final version = readInstalledAppVersion(
-        executablePath: '${tmp.path}/maprisma-launcher',
+        executable: '${tmp.path}/maprisma-launcher',
         fallback: '0.0.0',
       );
       expect(version, '0.5.15');
@@ -103,7 +102,7 @@ void main() {
 
       expect(
         readInstalledAppVersion(
-          executablePath: '${tmp.path}/maprisma-launcher',
+          executable: '${tmp.path}/maprisma-launcher',
           fallback: '0.5.15',
         ),
         '0.5.15',
@@ -115,7 +114,7 @@ void main() {
 
       expect(
         readInstalledAppVersion(
-          executablePath: '${tmp.path}/maprisma-launcher',
+          executable: '${tmp.path}/maprisma-launcher',
           fallback: '0.5.15',
         ),
         '0.5.15',
@@ -125,7 +124,7 @@ void main() {
           .writeAsStringSync(jsonEncode({'version': 'unknown'}));
       expect(
         readInstalledAppVersion(
-          executablePath: '${tmp.path}/maprisma-launcher',
+          executable: '${tmp.path}/maprisma-launcher',
           fallback: '0.5.15',
         ),
         '0.5.15',
@@ -135,7 +134,7 @@ void main() {
           .writeAsStringSync(jsonEncode({'version': '+25'}));
       expect(
         readInstalledAppVersion(
-          executablePath: '${tmp.path}/maprisma-launcher',
+          executable: '${tmp.path}/maprisma-launcher',
           fallback: '0.5.15',
         ),
         '0.5.15',
